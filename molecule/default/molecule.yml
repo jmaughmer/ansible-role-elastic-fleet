@@ -1,7 +1,7 @@
 ---
 # Tests run on the Proxmox test lab: three real KVM VMs cloned from the lab
 # fleet onto the isolated labnet network (EL release chosen by LAB_TEMPLATE),
-# SELinux enforcing and firewalld running:
+# SELinux enforcing:
 #   fleet-default-es     Elasticsearch, single node — a fixture, installed by
 #                        prepare.yml (also the CA host of ansible-role-elastic-tls)
 #   fleet-default-kb     Kibana — a fixture, installed by prepare.yml

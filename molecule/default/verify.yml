@@ -77,9 +77,20 @@
           - item.stat.mode == item.item.mode
       loop: "{{ fleet_files.results }}"
 
+    # The role opens 8220 only while a firewall is actually running (the lab
+    # cloud images ship without firewalld installed — an unconditional
+    # firewall-cmd dies with [Errno 2] before anything can be asserted), so
+    # verify under the same gate.
+    - name: Check whether firewalld is running  # noqa: command-instead-of-module
+      ansible.builtin.command: systemctl is-active firewalld
+      register: verify_firewalld
+      changed_when: false
+      failed_when: false
+
     - name: Firewalld allows 8220/tcp
       ansible.builtin.command: firewall-cmd --zone=public --query-port=8220/tcp
       changed_when: false
+      when: (verify_firewalld.stdout | default('') | trim) == 'active'
 
 - name: Verify Kibana knows the deployment
   hosts: kibana
