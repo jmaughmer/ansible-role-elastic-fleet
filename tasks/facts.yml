@@ -49,9 +49,19 @@
     _ef_is_running: "{{ (_ef_service_state.stdout | trim) == 'active' }}"
     _ef_target_version: "{{ elastic_fleet_version }}"
     _ef_status_url_fact: "{{ _ef_status_url }}"
-    _ef_state: >-
-      {{ (_ef_state_raw.content | b64decode | from_json) if _ef_state_raw.content is defined else {} }}
+    _ef_state_decoded: >-
+      {{ (_ef_state_raw.content | b64decode | trim) if _ef_state_raw.content is defined else '' }}
     _ef_restart_required: false
+
+# A zero-byte or truncated state file still reads back, and from_json fails on
+# it: anything that is not one complete JSON object means "not enrolled yet",
+# so the host is enrolled from scratch instead of blocking every later run.
+- name: Facts | Parse the recorded enrollment state
+  ansible.builtin.set_fact:
+    _ef_state: >-
+      {{ (_ef_state_decoded | from_json)
+         if (_ef_state_decoded is match('(?s)^\{.*\}$', multiline=True))
+         else {} }}
 
 # Enrolled by this role: Fleet's own state file exists and the role recorded
 # the settings it enrolled with. Anything else is enrolled from scratch.

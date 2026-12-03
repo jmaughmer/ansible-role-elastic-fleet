@@ -15,6 +15,7 @@
   until: _ef_agent_policy.status | default(-1) in [200, 404]
   retries: "{{ elastic_fleet_task_retries }}"
   delay: "{{ elastic_fleet_task_delay }}"
+  check_mode: false
   no_log: "{{ elastic_fleet_no_log }}"
 
 # An existing policy is left as it is: edit it in Fleet.
@@ -53,12 +54,17 @@
   until: _ef_enrollment_keys is not failed
   retries: "{{ elastic_fleet_task_retries }}"
   delay: "{{ elastic_fleet_task_delay }}"
+  check_mode: false
   no_log: "{{ elastic_fleet_no_log }}"
+
+- name: Fleet | Reset discovered enrollment tokens
+  ansible.builtin.set_fact:
+    _ef_enrollment_found: {}
 
 - name: Fleet | Pick the enrollment token of each agent policy
   ansible.builtin.set_fact:
     _ef_enrollment_found: >-
-      {{ _ef_enrollment_found | default({})
+      {{ _ef_enrollment_found
          | combine({item.item.id: (item.json['items'] | default([])
                                    | selectattr('policy_id', 'equalto', item.item.id)
                                    | selectattr('active', 'equalto', true)
@@ -66,7 +72,7 @@
                                    | map(attribute='api_key') | first | default(''))}) }}
   vars:
     _ef_token_name_re: >-
-      ^{{ item.item.token_name | default(elastic_fleet_enrollment_token_name) | regex_escape }}( \(.*\))?$
+      ^{{ item.item.token_name | default(elastic_fleet_enrollment_token_name, true) | regex_escape }}( \(.*\))?$
   loop: "{{ _ef_enrollment_keys.results }}"
   loop_control:
     label: "{{ item.item.id }}"
@@ -78,7 +84,7 @@
     method: POST
     body:
       policy_id: "{{ item.id }}"
-      name: "{{ item.token_name | default(elastic_fleet_enrollment_token_name) }}"
+      name: "{{ item.token_name | default(elastic_fleet_enrollment_token_name, true) }}"
     status_code: [200]
   loop: "{{ elastic_fleet_agent_policies }}"
   loop_control:

@@ -25,6 +25,7 @@
   poll: 10
   register: _ef_enroll
   changed_when: true
+  no_log: "{{ elastic_fleet_no_log }}"
 
 - name: "Enroll | Record the enrollment: {{ _ef_target }}"
   ansible.builtin.copy:

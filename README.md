@@ -272,7 +272,7 @@ Downloads run as async jobs that survive a dropped SSH session, and every task t
 | `elastic_fleet_restart_batch_size` | `1` | Fleet Servers changed at a time |
 | `elastic_fleet_reenroll_on_change` | `true` | Re-enroll when enrollment settings change |
 
-Useful tags: `elastic_fleet_install`, `elastic_fleet_tls`, `elastic_fleet_settings`, `elastic_fleet_enroll`, `elastic_fleet_service`. Fact gathering and preflight always run.
+Useful tags: `elastic_fleet_install`, `elastic_fleet_system`, `elastic_fleet_tls`, `elastic_fleet_settings`, `elastic_fleet_enroll`, `elastic_fleet_service`. Fact gathering and preflight always run.
 
 ## Testing
 
@@ -289,12 +289,16 @@ issue certificates, then deploy Fleet Server — with the default output and the
 from the scenario's inventory. The sequence is destroy → syntax → create → prepare → converge →
 idempotence → verify → destroy, and `verify.yml`:
 
-- Elastic Agent (running Fleet Server) is up, enabled and at the default version;
-- the agent reports HEALTHY and its `fleet-server` component is healthy — Fleet Server answers
-  on 8220 with the test CA;
-- Kibana is available and its `fleet_server_hosts` record points at this Fleet Server's address.
+- Elastic Agent (running Fleet Server) is up, enabled and at the default version, and its TLS
+  directory, private key, service token and state file are root-only;
+- the agent reports HEALTHY and its `fleet-server` component is healthy — another host reaches
+  Fleet Server over HTTPS on 8220 with the test CA, and `firewalld` has that port open;
+- Kibana is available, its `fleet_server_hosts` record points at this Fleet Server's address, and
+  the managed default output points at the test Elasticsearch cluster with the agent policy's
+  enrollment token in place.
 
-There is no check-mode step: the role's Fleet API calls are skipped in check mode.
+There is no check-mode step: in check mode the role's read-only Fleet API queries run, the calls
+that would change Fleet settings are skipped.
 
 Tests run on the lab's molecule control machine: `molecule`, `molecule-proxmox` and the role's
 collections are preinstalled there, as are the `elastic_tls` role checkout the fixture chain

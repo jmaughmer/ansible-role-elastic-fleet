@@ -61,6 +61,13 @@ elastic_fleet_satellite_gpgkey: ""
 # from the package source. Catches Satellite content views that were not promoted.
 elastic_fleet_package_version_check: true
 
+# Package flavor requested with ELASTIC_AGENT_FLAVOR on the first install:
+# servers carries Fleet Server, basic is the ordinary endpoint agent. The
+# package records the flavor in /var/lib/elastic-agent/.flavor and keeps it for
+# later upgrades. This role deploys Fleet Servers, so it installs servers;
+# ansible-role-elastic-agent overrides it to basic for ordinary agents.
+elastic_fleet_package_flavor: servers
+
 # Inventory group containing every Fleet Server of this deployment.
 elastic_fleet_group: fleet_server
 

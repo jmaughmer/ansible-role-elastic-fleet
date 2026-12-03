@@ -18,6 +18,8 @@
         allow_downgrade: false
         lock_timeout: "{{ elastic_fleet_dnf_lock_timeout }}"
         enablerepo: "{{ _ef_package_repos if _ef_package_repos | length > 0 else omit }}"
+      environment:
+        ELASTIC_AGENT_FLAVOR: "{{ elastic_fleet_package_flavor }}"
       delegate_to: "{{ item }}"
       loop: "{{ _ef_batch_upgrade | reject('in', _ef_batch_apt) | list }}"
       async: "{{ 0 if ansible_check_mode else elastic_fleet_download_async_timeout }}"
@@ -35,6 +37,8 @@
         allow_downgrade: false
         cache_valid_time: 3600
         lock_timeout: "{{ elastic_fleet_dnf_lock_timeout }}"
+      environment:
+        ELASTIC_AGENT_FLAVOR: "{{ elastic_fleet_package_flavor }}"
       delegate_to: "{{ item }}"
       loop: "{{ _ef_batch_upgrade | select('in', _ef_batch_apt) | list }}"
       async: "{{ 0 if ansible_check_mode else elastic_fleet_download_async_timeout }}"

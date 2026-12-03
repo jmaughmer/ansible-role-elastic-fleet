@@ -21,7 +21,7 @@
   ansible.builtin.command:
     argv: >-
       {{ ['apt-cache', 'madison', 'elastic-agent'] if _ef_pkg_mgr == 'apt'
-         else ['dnf', '-q', 'repoquery', '--qf', '%{version}']
+         else ['dnf', '-q', 'repoquery', '--qf', '%{version}\n']
               + ((['--disablerepo=*'] + (_ef_package_repos | map('regex_replace', '^', '--enablerepo=') | list))
                  if _ef_package_repos | length > 0 else [])
               + ['elastic-agent'] }}

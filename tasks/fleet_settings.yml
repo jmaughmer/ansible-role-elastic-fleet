@@ -24,6 +24,7 @@
       until: _ef_kibana_status is not failed
       retries: "{{ elastic_fleet_task_retries }}"
       delay: "{{ elastic_fleet_task_delay }}"
+      check_mode: false
       no_log: "{{ elastic_fleet_no_log }}"
 
     - name: Fleet | Verify Kibana is not older than Fleet Server
@@ -50,6 +51,7 @@
       retries: "{{ elastic_fleet_task_retries }}"
       delay: "{{ elastic_fleet_task_delay }}"
       changed_when: false
+      when: not ansible_check_mode
       no_log: "{{ elastic_fleet_no_log }}"
 
     # ----------------------------------------------------- Fleet Server policy
@@ -61,6 +63,7 @@
       until: _ef_policy.status | default(-1) in [200, 404]
       retries: "{{ elastic_fleet_task_retries }}"
       delay: "{{ elastic_fleet_task_delay }}"
+      check_mode: false
       no_log: "{{ elastic_fleet_no_log }}"
 
     # has_fleet_server adds the Fleet Server integration to the new policy.
@@ -93,6 +96,7 @@
       until: _ef_fleet_host.status | default(-1) in [200, 404]
       retries: "{{ elastic_fleet_task_retries }}"
       delay: "{{ elastic_fleet_task_delay }}"
+      check_mode: false
       no_log: "{{ elastic_fleet_no_log }}"
 
     - name: Fleet | Compare the Fleet Server host entry
@@ -107,7 +111,11 @@
       ansible.builtin.assert:
         that:
           - not (_ef_fleet_host_current.is_preconfigured | default(false) | bool)
-            or (_ef_fleet_host_current.host_urls | default([]) | sort) == (elastic_fleet_public_urls | sort)
+            or (
+              (_ef_fleet_host_current.host_urls | default([]) | sort) == (_ef_fleet_host_desired.host_urls | sort)
+              and (_ef_fleet_host_current.name | default('')) == _ef_fleet_host_desired.name
+              and (_ef_fleet_host_current.is_default | default(false) | bool) == _ef_fleet_host_desired.is_default
+            )
         fail_msg: >-
           Fleet Server host '{{ elastic_fleet_server_host_id }}' is preconfigured in kibana.yml
           (xpack.fleet.fleetServerHosts) with {{ _ef_fleet_host_current.host_urls | default([]) }}, so the API
@@ -150,6 +158,7 @@
           until: _ef_output.status | default(-1) in [200, 404]
           retries: "{{ elastic_fleet_task_retries }}"
           delay: "{{ elastic_fleet_task_delay }}"
+          check_mode: false
           no_log: "{{ elastic_fleet_no_log }}"
 
         - name: Fleet | Compare the Elasticsearch output
@@ -163,15 +172,27 @@
                 certificate_authorities: ["{{ _ef_output_ca.content | b64decode | trim }}"]
 
         - name: Fleet | Verify the Elasticsearch output can be changed
+          vars:
+            _ef_output_current_cas: >-
+              {{ ((_ef_output_current.ssl | default({}, true)).certificate_authorities | default([], true))
+                 | map('trim') | list }}
           ansible.builtin.assert:
             that:
               - not (_ef_output_current.is_preconfigured | default(false) | bool)
+                or (
+                  (_ef_output_current.hosts | default([]) | sort) == (_ef_output_desired.hosts | sort)
+                  and _ef_output_current_cas == _ef_output_desired.ssl.certificate_authorities
+                )
             fail_msg: >-
               Output '{{ elastic_fleet_output_id }}' is preconfigured in kibana.yml (xpack.fleet.outputs), so the
               API cannot change it. Manage it there and set elastic_fleet_manage_output: false.
             quiet: true
 
         - name: Fleet | Update the Elasticsearch output
+          vars:
+            _ef_output_current_cas: >-
+              {{ ((_ef_output_current.ssl | default({}, true)).certificate_authorities | default([], true))
+                 | map('trim') | list }}
           ansible.builtin.uri:
             url: >-
               {{ _ef_kibana_url }}/api/fleet/outputs{{
@@ -186,8 +207,7 @@
           when: >-
             _ef_output.status == 404
             or (_ef_output_current.hosts | default([]) | sort) != (_ef_output_desired.hosts | sort)
-            or (_ef_output_current.ssl.certificate_authorities | default([]) | map('trim') | list)
-               != _ef_output_desired.ssl.certificate_authorities
+            or _ef_output_current_cas != _ef_output_desired.ssl.certificate_authorities
           no_log: "{{ elastic_fleet_no_log }}"
 
     # ------------------------------------------- Agent policies and tokens

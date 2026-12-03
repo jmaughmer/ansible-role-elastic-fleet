@@ -29,7 +29,7 @@ _ef_valid_client_auth: [none, optional, required]
 # ---------------------------------------------------------------------------
 # Manually supplied certificates first, then any issued by ansible-role-elastic-tls into
 # elastic_tls_ssl_certificates, so a manual entry always wins when both use one name.
-_ef_ssl_certificates: "{{ (ssl_certificates | default([])) + (elastic_tls_ssl_certificates | default([])) }}"
+_ef_ssl_certificates: "{{ (ssl_certificates | default([], true)) + (elastic_tls_ssl_certificates | default([], true)) }}"
 _ef_ssl_entry: >-
   {{ _ef_ssl_certificates
      | selectattr('name', 'equalto', elastic_fleet_ssl_certificate_name)
@@ -38,14 +38,26 @@ _ef_server_ca_content: "{{ _ef_ssl_entry.ca.content | default(elastic_fleet_ssl_
 _ef_server_ca_path: >-
   {{ '' if (_ef_server_ca_content | length) > 0
      else (_ef_ssl_entry.ca.path | default(elastic_fleet_ssl_ca_certificate_path, true)) }}
-_ef_es_ca_content: "{{ elastic_fleet_elasticsearch_ca_certificate | default(_ef_server_ca_content, true) }}"
+_ef_has_explicit_es_ca: >-
+  {{ (elastic_fleet_elasticsearch_ca_certificate | length) > 0
+     or (elastic_fleet_elasticsearch_ca_certificate_path | length) > 0 }}
+_ef_es_ca_content: >-
+  {{ elastic_fleet_elasticsearch_ca_certificate if (_ef_has_explicit_es_ca | bool)
+     else _ef_server_ca_content }}
 _ef_es_ca_path: >-
   {{ '' if (_ef_es_ca_content | length) > 0
-     else (elastic_fleet_elasticsearch_ca_certificate_path | default(_ef_server_ca_path, true)) }}
-_ef_kibana_ca_content: "{{ elastic_fleet_kibana_ca_certificate | default(_ef_server_ca_content, true) }}"
+     else (elastic_fleet_elasticsearch_ca_certificate_path if (_ef_has_explicit_es_ca | bool)
+           else _ef_server_ca_path) }}
+_ef_has_explicit_kibana_ca: >-
+  {{ (elastic_fleet_kibana_ca_certificate | length) > 0
+     or (elastic_fleet_kibana_ca_certificate_path | length) > 0 }}
+_ef_kibana_ca_content: >-
+  {{ elastic_fleet_kibana_ca_certificate if (_ef_has_explicit_kibana_ca | bool)
+     else _ef_server_ca_content }}
 _ef_kibana_ca_path: >-
   {{ '' if (_ef_kibana_ca_content | length) > 0
-     else (elastic_fleet_kibana_ca_certificate_path | default(_ef_server_ca_path, true)) }}
+     else (elastic_fleet_kibana_ca_certificate_path if (_ef_has_explicit_kibana_ca | bool)
+           else _ef_server_ca_path) }}
 _ef_has_server_ca: "{{ (_ef_server_ca_content | length) > 0 or (_ef_server_ca_path | length) > 0 }}"
 _ef_has_kibana_ca: "{{ (_ef_kibana_ca_content | length) > 0 or (_ef_kibana_ca_path | length) > 0 }}"
 _ef_ssl_key_passphrase: "{{ _ef_ssl_entry.key.passphrase | default('') }}"
@@ -86,10 +98,6 @@ _ef_enroll_argv: >-
 # Readiness / API access
 # ---------------------------------------------------------------------------
 _ef_status_url: "{{ elastic_fleet_url | regex_replace('/+$', '') }}/api/status"
-
-# Any host in the play changing version
-_ef_deployment_upgrade: >-
-  {{ (ansible_play_hosts | map('extract', hostvars, '_ef_version_changing') | select | list | length) > 0 }}
 
 _ef_kibana_url: "{{ elastic_fleet_kibana_url | regex_replace('/+$', '') }}"
 _ef_kibana_basic_auth: "{{ (elastic_fleet_kibana_api_key | length) == 0 }}"

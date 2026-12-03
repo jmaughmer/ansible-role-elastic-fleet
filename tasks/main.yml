@@ -46,12 +46,12 @@
 # already serving are upgraded, re-enrolled or restarted in batches.
 - name: Enroll and start new Fleet Servers
   ansible.builtin.import_tasks: service.yml
-  tags: [elastic_fleet, elastic_fleet_service]
+  tags: [elastic_fleet, elastic_fleet_enroll, elastic_fleet_service]
 
 - name: Rolling changes
   ansible.builtin.include_tasks:
     file: rolling_restart.yml
     apply:
-      tags: [elastic_fleet, elastic_fleet_service]
+      tags: [elastic_fleet, elastic_fleet_enroll, elastic_fleet_service]
   when: inventory_hostname == ansible_play_hosts | first
-  tags: [elastic_fleet, elastic_fleet_service]
+  tags: [elastic_fleet, elastic_fleet_enroll, elastic_fleet_service]

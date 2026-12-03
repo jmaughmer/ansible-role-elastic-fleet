@@ -39,9 +39,9 @@
 
 - name: Certificates | Install server certificate
   ansible.builtin.copy:
-    content: "{{ _ef_ssl_entry.certificate.content | default(omit) }}"
-    src: "{{ omit if _ef_ssl_entry.certificate.content is defined else _ef_ssl_entry.certificate.path }}"
-    remote_src: "{{ _ef_ssl_entry.certificate.content is not defined }}"
+    content: "{{ _ef_ssl_entry.certificate.content | default(omit, true) }}"
+    src: "{{ omit if (_ef_ssl_entry.certificate.content | default('') | length) > 0 else _ef_ssl_entry.certificate.path }}"
+    remote_src: "{{ (_ef_ssl_entry.certificate.content | default('') | length) == 0 }}"
     dest: "{{ _ef_server_cert_file }}"
     owner: root
     group: root
@@ -50,9 +50,9 @@
 
 - name: Certificates | Install server private key
   ansible.builtin.copy:
-    content: "{{ _ef_ssl_entry.key.content | default(omit) }}"
-    src: "{{ omit if _ef_ssl_entry.key.content is defined else _ef_ssl_entry.key.path }}"
-    remote_src: "{{ _ef_ssl_entry.key.content is not defined }}"
+    content: "{{ _ef_ssl_entry.key.content | default(omit, true) }}"
+    src: "{{ omit if (_ef_ssl_entry.key.content | default('') | length) > 0 else _ef_ssl_entry.key.path }}"
+    remote_src: "{{ (_ef_ssl_entry.key.content | default('') | length) == 0 }}"
     dest: "{{ _ef_server_key_file }}"
     owner: root
     group: root

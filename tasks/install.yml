@@ -22,7 +22,7 @@
     lock_timeout: "{{ elastic_fleet_dnf_lock_timeout }}"
     enablerepo: "{{ _ef_package_repos if _ef_package_repos | length > 0 else omit }}"
   environment:
-    ELASTIC_AGENT_FLAVOR: servers
+    ELASTIC_AGENT_FLAVOR: "{{ elastic_fleet_package_flavor }}"
   async: "{{ 0 if ansible_check_mode else elastic_fleet_download_async_timeout }}"
   poll: "{{ elastic_fleet_download_async_poll }}"
   register: _ef_package_install
@@ -44,7 +44,7 @@
     cache_valid_time: 3600
     lock_timeout: "{{ elastic_fleet_dnf_lock_timeout }}"
   environment:
-    ELASTIC_AGENT_FLAVOR: servers
+    ELASTIC_AGENT_FLAVOR: "{{ elastic_fleet_package_flavor }}"
   async: "{{ 0 if ansible_check_mode else elastic_fleet_download_async_timeout }}"
   poll: "{{ elastic_fleet_download_async_poll }}"
   register: _ef_package_install_apt

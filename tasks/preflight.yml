@@ -118,6 +118,12 @@
       - elastic_fleet_agent_policies | rejectattr('id', 'defined') | list | length == 0
       - elastic_fleet_agent_policies | rejectattr('name', 'defined') | list | length == 0
       - >-
+        elastic_fleet_agent_policies | map(attribute='name') | map('string') | map('trim')
+        | reject | list | length == 0
+      - >-
+        elastic_fleet_agent_policies | selectattr('token_name', 'defined') | map(attribute='token_name')
+        | map('string') | map('trim') | reject | list | length == 0
+      - >-
         elastic_fleet_agent_policies | map(attribute='id') | map('string')
         | reject('match', '^[A-Za-z0-9_.:-]+$') | list | length == 0
       - elastic_fleet_agent_policies | map(attribute='id') | unique | list | length == elastic_fleet_agent_policies | length
@@ -156,12 +162,26 @@
 
 # The traditional encrypted PEM format derives its key with MD5, which a host
 # running in FIPS mode cannot use.
+- name: Preflight | Check key file header in FIPS mode
+  ansible.builtin.command:
+    argv: [grep, -q, 'Proc-Type: 4,ENCRYPTED', "{{ _ef_ssl_entry.key.path }}"]
+  register: _ef_fips_key_grep
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when:
+    - ansible_facts['fips'] | default(false) | bool
+    - (_ef_ssl_entry.key.content | default('') | length) == 0
+    - (_ef_ssl_entry.key.path | default('') | length) > 0
+  no_log: "{{ elastic_fleet_no_log }}"
+
 - name: Preflight | Verify the private key can be read in FIPS mode
   ansible.builtin.assert:
     that:
       - >-
-        _ef_ssl_entry.key.content is not defined
+        (_ef_ssl_entry.key.content | default('') | length) == 0
         or _ef_ssl_entry.key.content is not search('Proc-Type: 4,ENCRYPTED')
+      - (_ef_fips_key_grep.rc | default(1)) != 0
     fail_msg: >-
       The private key for '{{ elastic_fleet_ssl_certificate_name }}' is in the traditional encrypted PEM
       format (Proc-Type: 4,ENCRYPTED), whose key derivation uses MD5, and this host runs in FIPS
@@ -174,8 +194,8 @@
 - name: Preflight | Verify TLS material
   ansible.builtin.assert:
     that:
-      - _ef_ssl_entry.certificate.content is defined or _ef_ssl_entry.certificate.path is defined
-      - _ef_ssl_entry.key.content is defined or _ef_ssl_entry.key.path is defined
+      - (_ef_ssl_entry.certificate.content | default('') | length) > 0 or (_ef_ssl_entry.certificate.path | default('') | length) > 0
+      - (_ef_ssl_entry.key.content | default('') | length) > 0 or (_ef_ssl_entry.key.path | default('') | length) > 0
       - (_ef_es_ca_content | length) > 0 or (_ef_es_ca_path | length) > 0
       - >-
         not (elastic_fleet_manage_fleet_settings | bool) or (_ef_has_kibana_ca | bool)
