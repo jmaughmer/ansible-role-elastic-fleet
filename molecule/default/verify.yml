@@ -173,7 +173,9 @@
     - name: Assert the agent-policy enrollment token is active
       ansible.builtin.assert:
         that:
-          - fleet_tokens.json.items | default([])
+          # ['items'], not .items: Jinja resolves the dict's items() method
+          # first, and selectattr over a method object dies unhelpfully.
+          - fleet_tokens.json['items'] | default([])
             | selectattr('policy_id', 'equalto', 'agent-policy')
             | selectattr('active', 'equalto', true)
             | selectattr('api_key', 'defined') | list | length > 0
