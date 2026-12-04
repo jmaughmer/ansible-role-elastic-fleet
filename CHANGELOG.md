@@ -23,3 +23,4 @@
 - Tag drift: `elastic_fleet_enroll` now covers the enrollment and rolling-change includes, and the README tag list includes `elastic_fleet_system`.
 - Dead variable `_ef_deployment_upgrade` removed, and `ssl_certificates` concatenations tolerate the variable being `None`.
 - `molecule/default/verify.yml` gained the missing checks: package version, unit-file modes and ownership, firewalld `:8220`, an HTTPS probe of Fleet Server `:8220` from the Kibana host, the default output configuration, and the enrollment token.
+- Molecule verify reads the enrollment-token list via `json['items']`; `json.items` resolved the dict's `items()` method and `selectattr` died on it instead of asserting.
