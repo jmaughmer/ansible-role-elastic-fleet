@@ -277,8 +277,8 @@ Useful tags: `elastic_fleet_install`, `elastic_fleet_system`, `elastic_fleet_tls
 ## Testing
 
 [`molecule/default/`](molecule/default/) runs the role against three real KVM VMs cloned from
-the Proxmox test lab's fleet onto its isolated labnet network — SELinux enforcing, firewalld
-running, the paths containers never could: `fleet-default-es` (a single Elasticsearch node at
+the Proxmox test lab's fleet onto its isolated labnet network — SELinux enforcing, the paths
+containers never could: `fleet-default-es` (a single Elasticsearch node at
 the role's default `elastic_fleet_version`) and `fleet-default-kb` (Kibana) are the fixtures,
 `fleet-default-fleet` is the Fleet Server the role is applied to.
 [`prepare.yml`](molecule/default/prepare.yml) gets the VMs onto the labnet resolver, makes a
@@ -292,7 +292,8 @@ idempotence → verify → destroy, and `verify.yml`:
 - Elastic Agent (running Fleet Server) is up, enabled and at the default version, and its TLS
   directory, private key, service token and state file are root-only;
 - the agent reports HEALTHY and its `fleet-server` component is healthy — another host reaches
-  Fleet Server over HTTPS on 8220 with the test CA, and `firewalld` has that port open;
+  Fleet Server over HTTPS on 8220 with the test CA, and `firewalld` has that port open when a
+  firewall is running (the current lab images ship none, so that check skips);
 - Kibana is available, its `fleet_server_hosts` record points at this Fleet Server's address, and
   the managed default output points at the test Elasticsearch cluster with the agent policy's
   enrollment token in place.
@@ -329,12 +330,13 @@ machine.
 
 Not covered by the scenario: the rolling-upgrade path (upgrading two Fleet Servers one at a
 time, refusing a downgrade, managing Fleet with an API key — the removed `upgrade` scenario);
-settings preflight must refuse, each without printing a secret (the removed `preflight`
-scenario); inline TLS material with an encrypted key and passphrase, and the re-enrollment,
-force-restart and batching checks of the old `side_effect.yml`; and the Ubuntu guest paths
-(the removed `kvm-ubuntu*` scenarios — Fleet Server does ship for Ubuntu, but the tests now
-run EL guests only). FIPS mode, fapolicyd and Satellite repositories remain uncovered:
-they need hosts with FIPS or fapolicyd enabled, or a Satellite registration.
+firewalld rule creation (the lab cloud images ship without firewalld, so the role's firewall
+path and verify's port check skip); settings preflight must refuse, each without printing a
+secret (the removed `preflight` scenario); inline TLS material with an encrypted key and
+passphrase, and the re-enrollment, force-restart and batching checks of the old `side_effect.yml`;
+and the Ubuntu guest paths (the removed `kvm-ubuntu*` scenarios — Fleet Server does ship for
+Ubuntu, but the tests now run EL guests only). FIPS mode, fapolicyd and Satellite repositories
+remain uncovered: they need hosts with FIPS or fapolicyd enabled, or a Satellite registration.
 
 ## Role layout
 

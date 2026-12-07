@@ -19,3 +19,7 @@
   until: (_ef_ready.json.status | default('')) == 'HEALTHY'
   retries: "{{ elastic_fleet_ready_retries }}"
   delay: "{{ elastic_fleet_ready_delay }}"
+  # uri does not support check mode; without this the task is skipped in
+  # --check runs but its until still retries against the skipped result and
+  # eventually fails. The probe is a read-only GET, like the other uri tasks.
+  check_mode: false

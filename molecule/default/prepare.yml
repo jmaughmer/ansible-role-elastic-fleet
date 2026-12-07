@@ -202,7 +202,7 @@
       loop: [elasticsearch.keystore, users, users_roles]
 
     - name: Start Elasticsearch
-      ansible.builtin.systemd_service:
+      ansible.builtin.systemd:
         name: elasticsearch
         state: started
         enabled: true
@@ -299,7 +299,7 @@
           telemetry.allowChangingOptInStatus: false
 
     - name: Start Kibana
-      ansible.builtin.systemd_service:
+      ansible.builtin.systemd:
         name: kibana
         state: started
         enabled: true

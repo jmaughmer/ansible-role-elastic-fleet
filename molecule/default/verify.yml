@@ -13,11 +13,19 @@
   gather_facts: false
   become: true
   tasks:
-    - name: Elastic Agent (running Fleet Server) is up and enabled
-      ansible.builtin.systemd_service:
-        name: elastic-agent
-        state: started
-        enabled: true
+    # Non-mutating liveness assertions: systemd_service with state: started
+    # would silently start a stopped agent and mask a boot-failure regression.
+    # is-active/is-enabled exit non-zero when the check fails, so a down or
+    # disabled agent fails verify here.
+    - name: Elastic Agent (running Fleet Server) is active  # noqa: command-instead-of-module
+      ansible.builtin.command: systemctl is-active elastic-agent
+      register: verify_agent_active
+      changed_when: false
+
+    - name: Elastic Agent is enabled at boot  # noqa: command-instead-of-module
+      ansible.builtin.command: systemctl is-enabled elastic-agent
+      register: verify_agent_enabled
+      changed_when: false
 
     # The proven assertion from ansible-role-elastic-agent's verify: Fleet
     # Server runs inside elastic-agent, and 8220 serves only the agent API

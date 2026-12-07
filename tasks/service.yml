@@ -1,6 +1,6 @@
 ---
 - name: Service | Enable Elastic Agent service
-  ansible.builtin.systemd_service:
+  ansible.builtin.systemd:
     name: elastic-agent
     enabled: true
 
@@ -14,7 +14,7 @@
 
 # Enrolled but stopped, with nothing else to change: just start it.
 - name: Service | Start Fleet Servers that are not running
-  ansible.builtin.systemd_service:
+  ansible.builtin.systemd:
     name: elastic-agent
     state: started
   register: _ef_service_started

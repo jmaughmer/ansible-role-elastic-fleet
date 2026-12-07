@@ -10,7 +10,7 @@
 # the enroll request to the running one without an enrollment key ("missing
 # enrollment api key") until enroll times out.
 - name: "Enroll | Stop Elastic Agent before enrolling: {{ _ef_target }}"
-  ansible.builtin.systemd_service:
+  ansible.builtin.systemd:
     name: elastic-agent
     state: stopped
   delegate_to: "{{ _ef_target }}"
@@ -37,7 +37,7 @@
   delegate_to: "{{ _ef_target }}"
 
 - name: "Enroll | Start Elastic Agent: {{ _ef_target }}"
-  ansible.builtin.systemd_service:
+  ansible.builtin.systemd:
     name: elastic-agent
     state: started
     enabled: true
