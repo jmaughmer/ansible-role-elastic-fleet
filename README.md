@@ -81,7 +81,7 @@ ansible-galaxy install -r requirements.yml
 elastic_fleet_version: "9.5.4"
 elastic_fleet_public_urls: ["https://fleet.example.com:8220"]
 elastic_fleet_service_token: "{{ vault_elastic_fleet_service_token }}"
-elastic_fleet_kibana_url: "https://kb-1.example.com:5601"
+elastic_fleet_kibana_url: "https://kibana.example.com:5601"
 elastic_fleet_kibana_api_key: "{{ vault_elastic_fleet_kibana_api_key }}"
 
 elastic_tls_certificates:

@@ -207,5 +207,16 @@ class X05SatelliteOverrideTests(unittest.TestCase):
         self.assertIn(".ansible-satellite-repo-overrides.json", (ROOT / "vars/main.yml").read_text())
 
 
+class X07KibanaFailoverExampleTests(unittest.TestCase):
+    def test_fleet_examples_use_the_kibana_vip(self):
+        for relative in (
+            "examples/inventory/group_vars/fleet_server/main.yml",
+            "README.md",
+        ):
+            text = (ROOT / relative).read_text()
+            self.assertIn('elastic_fleet_kibana_url: "https://kibana.example.com:5601"', text)
+            self.assertNotIn('elastic_fleet_kibana_url: "https://kb-1.example.com:5601"', text)
+
+
 if __name__ == "__main__":
     unittest.main()

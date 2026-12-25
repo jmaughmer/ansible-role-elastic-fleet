@@ -29,7 +29,8 @@ elastic_fleet_elasticsearch_group: elasticsearch
 elastic_fleet_service_token: "{{ vault_elastic_fleet_service_token }}"
 
 # ------------------------------------------------------------------ Kibana / Fleet
-elastic_fleet_kibana_url: "https://kb-1.example.com:5601"
+# Use the Keepalived VIP so a kb-1 outage does not pin Fleet management.
+elastic_fleet_kibana_url: "https://kibana.example.com:5601"
 elastic_fleet_kibana_api_key: "{{ vault_elastic_fleet_kibana_api_key }}"
 # Point the default output at every Elasticsearch node, with the private CA.
 elastic_fleet_manage_output: true
