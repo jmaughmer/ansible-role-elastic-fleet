@@ -243,7 +243,7 @@ Downloads run as async jobs that survive a dropped SSH session, and every task t
 ## Notes and caveats
 
 - **Check mode** is not supported for first installs: the certificate checks read files that do not exist yet.
-- **One policy per play.** Fleet settings are managed once per run, so every host in the play must use the same `elastic_fleet_policy_id`, `elastic_fleet_public_urls` and `elastic_fleet_agent_policies`.
+- **One run-once settings set per play.** Fleet settings are managed once per run, so every host in the play must use the same version, Kibana connection and credential fingerprints, policy, public URLs, server-host and output settings, agent policies, and token name. Credentials are compared by SHA-256 hashes rather than published.
 - **Removing a host** from the group leaves its agent enrolled and running. Unenroll it in Fleet and remove the package.
 - **The service token stays on the host** in a root-only file; Elastic Agent also keeps it, encrypted, in its own state.
 

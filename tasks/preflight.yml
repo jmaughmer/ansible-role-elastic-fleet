@@ -154,22 +154,53 @@
   when: elastic_fleet_manage_fleet_settings | bool
 
 # Fleet settings are managed once per run, from the first host, so every host
-# in the play has to agree on them.
+# in the play has to agree on every input used by those API calls. Credentials
+# are represented only by hashes; never publish their values in this fact.
 - name: Preflight | Record the Fleet settings this host expects
   ansible.builtin.set_fact:
     _ef_fleet_settings_fact:
-      policy_id: "{{ elastic_fleet_policy_id }}"
+      version: "{{ elastic_fleet_version }}"
+      manage_settings: "{{ elastic_fleet_manage_fleet_settings | bool }}"
+      kibana:
+        url: "{{ elastic_fleet_kibana_url }}"
+        username: "{{ elastic_fleet_kibana_username }}"
+        api_key_sha256: "{{ elastic_fleet_kibana_api_key | hash('sha256') }}"
+        password_sha256: "{{ elastic_fleet_kibana_password | hash('sha256') }}"
+        ca_sha256: "{{ _ef_kibana_ca_content | hash('sha256') }}"
+        ca_path: "{{ _ef_kibana_ca_path }}"
+      policy:
+        id: "{{ elastic_fleet_policy_id }}"
+        name: "{{ elastic_fleet_policy_name }}"
+        namespace: "{{ elastic_fleet_policy_namespace }}"
+        description: "{{ elastic_fleet_policy_description }}"
+        system_monitoring: "{{ elastic_fleet_policy_system_monitoring | bool }}"
+        monitoring_enabled: "{{ elastic_fleet_policy_monitoring_enabled }}"
       public_urls: "{{ elastic_fleet_public_urls }}"
+      server_host:
+        id: "{{ elastic_fleet_server_host_id }}"
+        name: "{{ elastic_fleet_server_host_name }}"
+        is_default: "{{ elastic_fleet_server_host_is_default | bool }}"
+      output:
+        manage: "{{ elastic_fleet_manage_output | bool }}"
+        id: "{{ elastic_fleet_output_id }}"
+        name: "{{ elastic_fleet_output_name }}"
+        hosts: "{{ elastic_fleet_output_hosts }}"
+        ca_sha256: "{{ _ef_es_ca_content | hash('sha256') }}"
+        ca_path: "{{ _ef_es_ca_path }}"
       agent_policies: "{{ elastic_fleet_agent_policies }}"
+      agent_policy_description: "{{ elastic_fleet_agent_policy_description }}"
+      agent_policy_namespace: "{{ elastic_fleet_policy_namespace }}"
+      enrollment_token_name: "{{ elastic_fleet_enrollment_token_name }}"
 
 - name: Preflight | Verify every Fleet Server expects the same Fleet settings
   ansible.builtin.assert:
     that:
       - ansible_play_hosts | map('extract', hostvars, '_ef_fleet_settings_fact') | unique | list | length == 1
     fail_msg: >-
-      Fleet Servers in this play disagree on elastic_fleet_policy_id, elastic_fleet_public_urls or
-      elastic_fleet_agent_policies. Set them once for the group, or apply the role in separate plays for
-      separate policies.
+      Fleet Servers in this play disagree on run-once Fleet settings (version, Kibana connection or
+      credential fingerprints, policy, public URLs, server host, output, agent policies, or token name).
+      Set them once for the group, or apply the role in separate plays for separate policies. Credential
+      values are compared only as hashes and are not printed.
     quiet: true
   run_once: true
 

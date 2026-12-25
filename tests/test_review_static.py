@@ -106,5 +106,26 @@ class EF06PackageFlavorTests(unittest.TestCase):
         self.assertIn("ELASTIC_AGENT_FLAVOR=servers", check["fail_msg"])
 
 
+class EF07RunOnceConsistencyTests(unittest.TestCase):
+    def test_all_run_once_inputs_are_compared_without_raw_credentials(self):
+        record = task_named(
+            "tasks/preflight.yml", "Preflight | Record the Fleet settings this host expects"
+        )["ansible.builtin.set_fact"]["_ef_fleet_settings_fact"]
+        for field in (
+            "version", "kibana", "policy", "public_urls", "server_host", "output",
+            "agent_policies", "agent_policy_description", "enrollment_token_name",
+        ):
+            self.assertIn(field, record)
+        self.assertIn("api_key_sha256", record["kibana"])
+        self.assertIn("password_sha256", record["kibana"])
+        self.assertNotIn("api_key", record["kibana"])
+        self.assertNotIn("password", record["kibana"])
+        self.assertIn("ca_sha256", record["output"])
+        verify = task_named(
+            "tasks/preflight.yml", "Preflight | Verify every Fleet Server expects the same Fleet settings"
+        )
+        self.assertTrue(verify["run_once"])
+
+
 if __name__ == "__main__":
     unittest.main()
