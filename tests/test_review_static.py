@@ -147,5 +147,17 @@ class EF08EnrollmentTokenPaginationTests(unittest.TestCase):
         self.assertIn("_ef_enrollment_token_matches", str(duplicate["ansible.builtin.assert"]["that"]))
 
 
+class X01MoleculeSafetyTests(unittest.TestCase):
+    def test_vmids_are_required_and_raw_destroy_steps_are_removed(self):
+        scenario = yaml.safe_load((ROOT / "molecule/default/molecule.yml").read_text())
+        self.assertNotIn("destroy", scenario["scenario"]["test_sequence"])
+        for platform in scenario["platforms"]:
+            self.assertIn(":?", platform["newid"])
+            self.assertNotRegex(platform["newid"], r"930[8-9]|9310")
+        readme = (ROOT / "README.md").read_text()
+        self.assertIn("Direct `molecule test` invocation is prohibited", readme)
+        self.assertIn("/root/labnet/mlab test -s default", readme)
+
+
 if __name__ == "__main__":
     unittest.main()

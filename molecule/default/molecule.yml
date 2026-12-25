@@ -1,6 +1,6 @@
 ---
 # Tests run on the Proxmox test lab: three real KVM VMs cloned from the lab
-# fleet onto the isolated labnet network (EL release chosen by LAB_TEMPLATE),
+# fleet onto one NIC on VLAN 10 (EL release chosen by LAB_TEMPLATE),
 # SELinux enforcing:
 #   fleet-default-es     Elasticsearch, single node — a fixture, installed by
 #                        prepare.yml (also the CA host of ansible-role-elastic-tls)
@@ -15,16 +15,15 @@
 # machine. The driver's SSH lands as a sudo user; the plays' become: true runs
 # the tasks privileged through it.
 #
-# Default VMIDs are the repo's 9308-9310 band, via LAB_VMID_0..2 so the lab's
-# `mlab` runner can claim a free band per run and allow parallel runs of this
-# repo; a plain molecule test uses the pinned band, one lab run at a time.
+# VMIDs are required and supplied by the lab's `mlab` runner, which claims a
+# free ephemeral band per run and allows parallel runs of this repo. Direct
+# Molecule invocation is prohibited, even when VMIDs are explicitly supplied.
 # Needs the memory/cores passthrough patch in the molecule-proxmox driver
 # (ct-bootstrap.sh re-applies it after pipx upgrades).
 #
-# Run on the lab's molecule control machine:
-#   /root/labnet/mlab test -s default              # parallel-safe, recommended
-#   molecule test                                  # pinned band
-#   LAB_TEMPLATE=template-alma10 molecule test     # the other EL release
+# Run only on the lab's molecule control machine through mlab:
+#   /root/labnet/mlab test -s default
+#   LAB_TEMPLATE=template-alma10 /root/labnet/mlab test -s default
 role_name_check: 1
 
 dependency:
@@ -48,21 +47,21 @@ driver:
 platforms:
   - name: fleet-default-es
     template_name: ${LAB_TEMPLATE:-template-alma9}
-    newid: ${LAB_VMID_0:-9308}
+    newid: "${LAB_VMID_0:?LAB_VMID_0 is required; use mlab}"
     groups: [elasticsearch]
     memory: 6144
     cores: 2
 
   - name: fleet-default-kb
     template_name: ${LAB_TEMPLATE:-template-alma9}
-    newid: ${LAB_VMID_1:-9309}
+    newid: "${LAB_VMID_1:?LAB_VMID_1 is required; use mlab}"
     groups: [kibana]
     memory: 4096
     cores: 2
 
   - name: fleet-default-fleet
     template_name: ${LAB_TEMPLATE:-template-alma9}
-    newid: ${LAB_VMID_2:-9310}
+    newid: "${LAB_VMID_2:?LAB_VMID_2 is required; use mlab}"
     groups: [fleet_server]
     memory: 3072
 
@@ -119,11 +118,9 @@ verifier:
 
 scenario:
   test_sequence:
-    - destroy
     - syntax
     - create
     - prepare
     - converge
     - idempotence
     - verify
-    - destroy

@@ -277,7 +277,7 @@ Useful tags: `elastic_fleet_install`, `elastic_fleet_system`, `elastic_fleet_tls
 ## Testing
 
 [`molecule/default/`](molecule/default/) runs the role against three real KVM VMs cloned from
-the Proxmox test lab's fleet onto its isolated labnet network — SELinux enforcing, the paths
+the Proxmox test lab's fleet onto one NIC on VLAN 10 — SELinux enforcing, the paths
 containers never could: `fleet-default-es` (a single Elasticsearch node at
 the role's default `elastic_fleet_version`) and `fleet-default-kb` (Kibana) are the fixtures,
 `fleet-default-fleet` is the Fleet Server the role is applied to.
@@ -286,8 +286,8 @@ test CA and a certificate for every host with ansible-role-elastic-tls, starts E
 with TLS on HTTP and Kibana with TLS, and creates service account tokens for `elastic/kibana`
 and `elastic/fleet-server`. Converge is the repo's own [`examples/playbook.yml`](examples/playbook.yml):
 issue certificates, then deploy Fleet Server — with the default output and the Fleet settings
-from the scenario's inventory. The sequence is destroy → syntax → create → prepare → converge →
-idempotence → verify → destroy, and `verify.yml`:
+from the scenario's inventory. The sequence is syntax → create → prepare → converge → idempotence →
+verify; `mlab` owns VM cleanup, and `verify.yml` checks:
 
 - Elastic Agent (running Fleet Server) is up, enabled and at the default version, and its TLS
   directory, private key, service token and state file are root-only;
@@ -301,32 +301,27 @@ idempotence → verify → destroy, and `verify.yml`:
 There is no check-mode step: in check mode the role's read-only Fleet API queries run, the calls
 that would change Fleet settings are skipped.
 
-Tests run on the lab's molecule control machine: `molecule`, `molecule-proxmox` and the role's
-collections are preinstalled there, as are the `elastic_tls` role checkout the fixture chain
-needs; the driver's connection secrets and SSH key live only in the control machine's own
-config files. Nothing lab-specific is in this repo beyond the fleet template name and the
-default VMID band (9308–9310); hosts, tokens and subnets never leave the control machine. The
-Test Lab project's `molecule-labnet/` directory documents the lab itself. The three VMs need
-about 13 GB of memory between them. `LAB_TEMPLATE` picks the guest release (default
-`template-alma9`; also `template-alma10`):
+Tests run on the lab's molecule control machine through `mlab`: `molecule`, `molecule-proxmox`
+and the role's collections are preinstalled there, as are the `elastic_tls` role checkout the
+fixture chain needs; the driver's connection secrets and SSH key live only in the control
+machine's own config files. Nothing lab-specific is in this repo beyond the fleet template
+name; VMIDs, hosts, tokens and subnets are supplied by the control machine. The Test Lab
+project's `molecule-labnet/` directory documents the lab itself. The three VMs need about
+13 GB of memory between them. `LAB_TEMPLATE` picks the guest release (default `template-alma9`;
+also `template-alma10`).
+
+**Direct `molecule test` invocation is prohibited, even with explicit VMIDs.** Use only the
+lab's `mlab` wrapper on the control machine; it claims a free ephemeral VMID band (9400–9499)
+and an isolated ephemeral directory per run:
 
 ```bash
-molecule test                                   # AlmaLinux 9, SELinux enforcing
-LAB_TEMPLATE=template-alma10 molecule test      # the other EL release
-```
-
-The VMIDs come from `LAB_VMID_0..2` and default to the pinned 9308–9310 band, so a plain
-`molecule test` means one lab run of this repo at a time. For several runs of this repo at
-once, use the lab's `mlab` wrapper, which claims a free VMID band (and an isolated ephemeral
-directory) per run:
-
-```bash
-/root/labnet/mlab test -s default               # parallel-safe run on the control machine
+/root/labnet/mlab test -s default
+LAB_TEMPLATE=template-alma10 /root/labnet/mlab test -s default
 ```
 
 Lint with `yamllint .` and `ansible-lint` (configured by [`.yamllint`](.yamllint) and
-[`.ansible-lint`](.ansible-lint)). There is no CI; run the lint and Molecule from the control
-machine.
+[`.ansible-lint`](.ansible-lint)). There is no CI; run lint locally and the scenario through
+`mlab` on the control machine.
 
 Not covered by the scenario: the rolling-upgrade path (upgrading two Fleet Servers one at a
 time, refusing a downgrade, managing Fleet with an API key — the removed `upgrade` scenario);
