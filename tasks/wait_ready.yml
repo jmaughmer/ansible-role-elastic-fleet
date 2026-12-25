@@ -23,3 +23,5 @@
   # --check runs but its until still retries against the skipped result and
   # eventually fails. The probe is a read-only GET, like the other uri tasks.
   check_mode: false
+  # Recovery paths use this to preserve the original enrollment/batch error.
+  ignore_errors: "{{ _ef_wait_ignore_errors | default(false) | bool }}"

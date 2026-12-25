@@ -78,9 +78,14 @@ _ef_service_token_file: "{{ elastic_fleet_ssl_dir }}/service-token"
 # No secret appears on the command line: the service token and the key
 # passphrase are passed as files, so the arguments can be published as a fact
 # and shown in the process list.
+_ef_enroll_force: >-
+  {{ _ef_is_enrolled | bool or (
+       _ef_fleet_enc.stat.exists | bool
+       and elastic_fleet_force_unrecognized_enrollment | bool) }}
 _ef_enroll_argv: >-
-  {{ ['/usr/bin/elastic-agent', 'enroll', '--force',
-      '--url=' ~ elastic_fleet_url,
+  {{ ['/usr/bin/elastic-agent', 'enroll']
+     + (['--force'] if _ef_enroll_force | bool else [])
+     + ['--url=' ~ elastic_fleet_url,
       '--fleet-server-es=' ~ elastic_fleet_elasticsearch_url,
       '--fleet-server-es-ca=' ~ _ef_es_ca_file,
       '--fleet-server-service-token-path=' ~ _ef_service_token_file,

@@ -195,7 +195,9 @@ The role records a salted SHA-256 of the enrollment settings — the `enroll` ar
 
 When the settings change (another URL, policy or token) a running Fleet Server is stopped, re-enrolled with `--force` and started again, in its batch. Re-enrolling gives the agent a **new id in Fleet**; the old one shows as offline until you remove it (or Fleet's inactivity timeout does). Set `elastic_fleet_reenroll_on_change: false` to be told instead.
 
-An agent that was enrolled by hand, or as an ordinary agent, has no record, so the role enrolls it as a Fleet Server on the first run.
+An agent that was enrolled by hand, or as an ordinary agent, has `fleet.enc` but no valid role record. The role refuses to replace that unrecognized enrollment with `--force` unless `elastic_fleet_force_unrecognized_enrollment: true` is explicitly set after inspecting it. Fresh enrollment does not require the override.
+
+Enrollment is recovery-aware: a failed enroll or state copy restores the previous role record when one exists (or removes a partial new record), and the prior running/stopped service state is restored. If enrollment and state recording both succeeded, the new record is retained so a later run can resume without enrolling twice. Rolling batch rescue also attempts to start and check every host in the failed batch before propagating the original error.
 
 ## Upgrades
 

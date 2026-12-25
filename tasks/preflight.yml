@@ -43,6 +43,17 @@
       supported (installed: '{{ _ef_installed_version }}', requested: '{{ elastic_fleet_version }}').
     quiet: true
 
+- name: Preflight | Confirm replacement of an unrecognized enrollment
+  ansible.builtin.assert:
+    that:
+      - (_ef_is_enrolled | bool) or (elastic_fleet_force_unrecognized_enrollment | bool)
+    fail_msg: >-
+      {{ inventory_hostname }} has Elastic Agent's fleet.enc but no valid role enrollment record.
+      Refusing to replace an unrecognized enrollment with --force. Inspect the existing enrollment,
+      or set elastic_fleet_force_unrecognized_enrollment: true explicitly if replacement is intended.
+    quiet: true
+  when: _ef_fleet_enc.stat.exists | bool
+
 - name: Preflight | Verify the installed package flavor supports Fleet Server
   ansible.builtin.assert:
     that:

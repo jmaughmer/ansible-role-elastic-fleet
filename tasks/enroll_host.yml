@@ -2,48 +2,144 @@
 # Enrolls _ef_target as a Fleet Server (tasks are delegated to it), records the
 # settings it was enrolled with, and waits until it reports healthy.
 #
-# --force replaces an existing enrollment without prompting. The agent gets a
-# new id in Fleet; the old one shows as offline until it is removed.
+# Known re-enrollment uses --force. An existing fleet.enc without a valid role
+# record requires elastic_fleet_force_unrecognized_enrollment: true; fresh
+# enrollment does not use --force. The block preserves the prior role state when
+# enrollment or state recording fails, and restores the prior running/stopped
+# service state. If enrollment and state recording both succeeded, the new record
+# is retained so a later run can resume by starting/waiting rather than enrolling
+# a second time.
 #
 # Enroll runs against a stopped agent, as on a fresh install: enroll then
-# bootstraps Fleet Server itself. Re-enrolling a running Fleet Server sends
-# the enroll request to the running one without an enrollment key ("missing
+# bootstraps Fleet Server itself. Re-enrolling a running Fleet Server sends the
+# enroll request to the running one without an enrollment key ("missing
 # enrollment api key") until enroll times out.
-- name: "Enroll | Stop Elastic Agent before enrolling: {{ _ef_target }}"
-  ansible.builtin.systemd:
-    name: elastic-agent
-    state: stopped
+- name: Enroll | Check for the prior role enrollment record
+  ansible.builtin.stat:
+    path: "{{ _ef_state_file }}"
+  register: _ef_enroll_previous_state_stat
   delegate_to: "{{ _ef_target }}"
 
-- name: "Enroll | Enroll as a Fleet Server: {{ _ef_target }}"
-  ansible.builtin.command:
-    argv: "{{ hostvars[_ef_target]._ef_enroll_argv_fact }}"
+- name: Enroll | Read the prior role enrollment record
+  ansible.builtin.slurp:
+    src: "{{ _ef_state_file }}"
+  register: _ef_enroll_previous_state
   delegate_to: "{{ _ef_target }}"
-  # enroll waits for Fleet Server to start and check in; keep it running on the
-  # host if the SSH session drops meanwhile.
-  async: "{{ 0 if ansible_check_mode else (elastic_fleet_enroll_timeout | int) + 120 }}"
-  poll: 10
-  register: _ef_enroll
-  changed_when: true
-  no_log: "{{ elastic_fleet_no_log }}"
+  when: _ef_enroll_previous_state_stat.stat.exists
+  no_log: true
 
-- name: "Enroll | Record the enrollment: {{ _ef_target }}"
-  ansible.builtin.copy:
-    content: "{{ hostvars[_ef_target]._ef_state_desired | to_nice_json }}"
-    dest: "{{ _ef_state_file }}"
-    owner: root
-    group: root
-    mode: "0600"
-  delegate_to: "{{ _ef_target }}"
+- name: Enroll | Initialize enrollment recovery markers
+  ansible.builtin.set_fact:
+    _ef_enroll_state_completed: false
 
-- name: "Enroll | Start Elastic Agent: {{ _ef_target }}"
-  ansible.builtin.systemd:
-    name: elastic-agent
-    state: started
-    enabled: true
-  delegate_to: "{{ _ef_target }}"
+- name: Enroll | Enroll Fleet Server with recovery
+  block:
+    - name: "Enroll | Stop Elastic Agent before enrolling: {{ _ef_target }}"
+      ansible.builtin.systemd:
+        name: elastic-agent
+        state: stopped
+      delegate_to: "{{ _ef_target }}"
 
-- name: "Enroll | Wait for {{ _ef_target }}"
-  ansible.builtin.include_tasks: wait_ready.yml
-  vars:
-    _ef_wait_host: "{{ _ef_target }}"
+    - name: "Enroll | Enroll as a Fleet Server: {{ _ef_target }}"
+      ansible.builtin.command:
+        argv: "{{ hostvars[_ef_target]._ef_enroll_argv_fact }}"
+      delegate_to: "{{ _ef_target }}"
+      # enroll waits for Fleet Server to start and check in; keep it running on the
+      # host if the SSH session drops meanwhile.
+      async: "{{ 0 if ansible_check_mode else (elastic_fleet_enroll_timeout | int) + 120 }}"
+      poll: 10
+      register: _ef_enroll
+      changed_when: true
+      no_log: "{{ elastic_fleet_no_log }}"
+
+    - name: "Enroll | Record the enrollment: {{ _ef_target }}"
+      ansible.builtin.copy:
+        content: "{{ hostvars[_ef_target]._ef_state_desired | to_nice_json }}"
+        dest: "{{ _ef_state_file }}"
+        owner: root
+        group: root
+        mode: "0600"
+      delegate_to: "{{ _ef_target }}"
+      register: _ef_enroll_state_recorded
+      no_log: true
+
+    - name: Enroll | Mark the enrollment record completed
+      ansible.builtin.set_fact:
+        _ef_enroll_state_completed: "{{ _ef_enroll_state_recorded is succeeded }}"
+
+    - name: "Enroll | Start Elastic Agent: {{ _ef_target }}"
+      ansible.builtin.systemd:
+        name: elastic-agent
+        state: started
+        enabled: true
+      delegate_to: "{{ _ef_target }}"
+
+    - name: "Enroll | Wait for {{ _ef_target }}"
+      ansible.builtin.include_tasks: wait_ready.yml
+      vars:
+        _ef_wait_host: "{{ _ef_target }}"
+
+  rescue:
+    - name: Enroll | Preserve the failed enrollment context
+      ansible.builtin.set_fact:
+        _ef_enroll_failed_task_name: "{{ ansible_failed_task.name | default('unknown') }}"
+
+    # A failed enroll or state copy gets the old role record back. If no old
+    # record existed, remove a partial new one so the next run must recognize the
+    # enrollment explicitly rather than blindly forcing it.
+    - name: Enroll | Restore the previous enrollment record
+      ansible.builtin.copy:
+        content: "{{ _ef_enroll_previous_state.content | default('') | b64decode }}"
+        dest: "{{ _ef_state_file }}"
+        owner: root
+        group: root
+        mode: "0600"
+      delegate_to: "{{ _ef_target }}"
+      when:
+        - _ef_enroll_previous_state_stat.stat.exists
+        - not (_ef_enroll_state_completed | bool)
+      ignore_errors: true
+      no_log: true
+
+    - name: Enroll | Remove an incomplete enrollment record
+      ansible.builtin.file:
+        path: "{{ _ef_state_file }}"
+        state: absent
+      delegate_to: "{{ _ef_target }}"
+      when:
+        - not _ef_enroll_previous_state_stat.stat.exists
+        - not (_ef_enroll_state_completed | bool)
+      ignore_errors: true
+
+    # Restore the service state observed before the stop. Recovery errors are
+    # deliberately ignored so the original enrollment error remains visible.
+    - name: Enroll | Restore the prior running Elastic Agent service
+      ansible.builtin.systemd:
+        name: elastic-agent
+        state: started
+      delegate_to: "{{ _ef_target }}"
+      when: hostvars[_ef_target]._ef_is_running | bool
+      ignore_errors: true
+
+    - name: Enroll | Restore the prior stopped Elastic Agent service
+      ansible.builtin.systemd:
+        name: elastic-agent
+        state: stopped
+      delegate_to: "{{ _ef_target }}"
+      when: not (hostvars[_ef_target]._ef_is_running | bool)
+      ignore_errors: true
+
+    - name: Enroll | Check recovered service readiness
+      ansible.builtin.include_tasks: wait_ready.yml
+      vars:
+        _ef_wait_host: "{{ _ef_target }}"
+        _ef_wait_ignore_errors: true
+      when: hostvars[_ef_target]._ef_is_running | bool
+      ignore_errors: true
+
+    - name: Enroll | Preserve the enrollment failure
+      ansible.builtin.fail:
+        msg: >-
+          Fleet Server enrollment failed on {{ _ef_target }} at
+          '{{ _ef_enroll_failed_task_name }}'. Recovery was attempted; inspect
+          `elastic-agent status` and `journalctl -u elastic-agent` on that host.

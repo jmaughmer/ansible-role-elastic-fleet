@@ -84,9 +84,32 @@
         - (_ef_batch_index + 1) < (_ef_roll_batches | length)
 
   rescue:
+    - name: Rolling | Preserve failed batch context
+      ansible.builtin.set_fact:
+        _ef_rolling_failed_task_name: "{{ ansible_failed_task.name | default('unknown') }}"
+
+    - name: Rolling | Start Elastic Agent after failed batch
+      ansible.builtin.systemd:
+        name: elastic-agent
+        state: started
+      delegate_to: "{{ item }}"
+      loop: "{{ _ef_batch }}"
+      register: _ef_rolling_recovery_start
+      ignore_errors: true
+
+    - name: Rolling | Wait for recovered Fleet Servers
+      ansible.builtin.include_tasks: wait_ready.yml
+      loop: "{{ _ef_batch }}"
+      loop_control:
+        loop_var: _ef_wait_host
+      vars:
+        _ef_wait_ignore_errors: true
+      ignore_errors: true
+
     - name: Rolling | Stop after failed batch
       ansible.builtin.fail:
         msg: >-
           Fleet Server did not become healthy on [{{ _ef_batch | join(', ') }}]
-          ('{{ ansible_failed_task.name | default('unknown') }}'). No further Fleet Servers were changed.
-          Check `elastic-agent status` and `journalctl -u elastic-agent` on those hosts.
+          ('{{ _ef_rolling_failed_task_name }}'). Recovery was attempted on the failed batch;
+          no further Fleet Servers were changed. Check `elastic-agent status` and
+          `journalctl -u elastic-agent` on those hosts.

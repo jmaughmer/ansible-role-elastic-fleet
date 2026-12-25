@@ -124,6 +124,10 @@ elastic_fleet_enroll_extra_args: []
 # policy, certificate paths, service token). Re-enrolling gives the agent a new
 # id in Fleet; the old one shows as offline until it is removed.
 elastic_fleet_reenroll_on_change: true
+# Refuse to replace an existing fleet.enc that has no valid role enrollment
+# record unless this explicit confirmation is set. Known re-enrollment and
+# fresh enrollment do not require it.
+elastic_fleet_force_unrecognized_enrollment: false
 
 # =============================================================================
 # TLS

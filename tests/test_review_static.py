@@ -227,5 +227,36 @@ class X09AdditiveFirewallPolicyTests(unittest.TestCase):
         self.assertIn("intentionally additive", firewall)
 
 
+class EF01EnrollmentRecoveryTests(unittest.TestCase):
+    def test_unrecognized_enrollment_requires_explicit_confirmation(self):
+        defaults = yaml.safe_load((ROOT / "defaults/main.yml").read_text())
+        self.assertIs(defaults["elastic_fleet_force_unrecognized_enrollment"], False)
+        check = task_named(
+            "tasks/preflight.yml", "Preflight | Confirm replacement of an unrecognized enrollment"
+        )["ansible.builtin.assert"]
+        self.assertIn("elastic_fleet_force_unrecognized_enrollment", str(check["that"]))
+        variables = (ROOT / "vars/main.yml").read_text()
+        self.assertIn("_ef_enroll_force", variables)
+        self.assertIn("['--force'] if _ef_enroll_force", variables)
+
+    def test_enrollment_restores_state_and_prior_service_on_failure(self):
+        enrollment = task_named("tasks/enroll_host.yml", "Enroll | Enroll Fleet Server with recovery")
+        rescue_names = [task["name"] for task in enrollment["rescue"]]
+        self.assertIn("Enroll | Restore the previous enrollment record", rescue_names)
+        self.assertIn("Enroll | Remove an incomplete enrollment record", rescue_names)
+        self.assertIn("Enroll | Restore the prior running Elastic Agent service", rescue_names)
+        self.assertIn("Enroll | Restore the prior stopped Elastic Agent service", rescue_names)
+        self.assertIn("_ef_enroll_state_completed", enrollment["block"][3]["ansible.builtin.set_fact"])
+
+    def test_rolling_rescue_recovers_the_failed_batch(self):
+        rolling = (ROOT / "tasks/restart_batch.yml").read_text()
+        self.assertIn("Rolling | Start Elastic Agent after failed batch", rolling)
+        self.assertIn('loop: "{{ _ef_batch }}"', rolling)
+        self.assertIn("Rolling | Wait for recovered Fleet Servers", rolling)
+        self.assertIn("_ef_wait_ignore_errors: true", rolling)
+        ready = task_named("tasks/wait_ready.yml", "Ready | Wait for Fleet Server on {{ _ef_wait_host }}")
+        self.assertIn("_ef_wait_ignore_errors", ready["ignore_errors"])
+
+
 if __name__ == "__main__":
     unittest.main()
