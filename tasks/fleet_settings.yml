@@ -164,35 +164,50 @@
         - name: Fleet | Compare the Elasticsearch output
           ansible.builtin.set_fact:
             _ef_output_current: "{{ _ef_output.json.item | default({}) }}"
+            _ef_output_current_normalized:
+              name: "{{ _ef_output_current.name | default('') }}"
+              type: "{{ _ef_output_current.type | default('') }}"
+              hosts: "{{ _ef_output_current.hosts | default([]) | sort }}"
+              ssl:
+                certificate_authorities: >-
+                  {{ ((_ef_output_current.ssl | default({}, true)).certificate_authorities | default([], true))
+                     | map('trim') | list }}
+              is_default: "{{ _ef_output_current.is_default | default(false) | bool }}"
+              is_default_monitoring: "{{ _ef_output_current.is_default_monitoring | default(false) | bool }}"
             _ef_output_desired:
               name: "{{ elastic_fleet_output_name }}"
               type: elasticsearch
-              hosts: "{{ elastic_fleet_output_hosts }}"
+              hosts: "{{ elastic_fleet_output_hosts | sort }}"
               ssl:
                 certificate_authorities: ["{{ _ef_output_ca.content | b64decode | trim }}"]
+              is_default: true
+              is_default_monitoring: true
+
+        - name: Fleet | Decide whether the Elasticsearch output differs
+          ansible.builtin.set_fact:
+            _ef_output_needs_update: >-
+              {{ _ef_output.status == 404
+                 or _ef_output_current_normalized.name != _ef_output_desired.name
+                 or _ef_output_current_normalized.type != _ef_output_desired.type
+                 or _ef_output_current_normalized.hosts != _ef_output_desired.hosts
+                 or _ef_output_current_normalized.ssl.certificate_authorities
+                    != _ef_output_desired.ssl.certificate_authorities
+                 or _ef_output_current_normalized.is_default != _ef_output_desired.is_default
+                 or _ef_output_current_normalized.is_default_monitoring
+                    != _ef_output_desired.is_default_monitoring }}
 
         - name: Fleet | Verify the Elasticsearch output can be changed
-          vars:
-            _ef_output_current_cas: >-
-              {{ ((_ef_output_current.ssl | default({}, true)).certificate_authorities | default([], true))
-                 | map('trim') | list }}
           ansible.builtin.assert:
             that:
               - not (_ef_output_current.is_preconfigured | default(false) | bool)
-                or (
-                  (_ef_output_current.hosts | default([]) | sort) == (_ef_output_desired.hosts | sort)
-                  and _ef_output_current_cas == _ef_output_desired.ssl.certificate_authorities
-                )
+                or not _ef_output_needs_update
             fail_msg: >-
               Output '{{ elastic_fleet_output_id }}' is preconfigured in kibana.yml (xpack.fleet.outputs), so the
-              API cannot change it. Manage it there and set elastic_fleet_manage_output: false.
+              API cannot change it. Its name, type, hosts, CA or default flags differ from the managed values.
+              Manage it there and set elastic_fleet_manage_output: false.
             quiet: true
 
         - name: Fleet | Update the Elasticsearch output
-          vars:
-            _ef_output_current_cas: >-
-              {{ ((_ef_output_current.ssl | default({}, true)).certificate_authorities | default([], true))
-                 | map('trim') | list }}
           ansible.builtin.uri:
             url: >-
               {{ _ef_kibana_url }}/api/fleet/outputs{{
@@ -200,14 +215,10 @@
             method: "{{ 'PUT' if _ef_output.status == 200 else 'POST' }}"
             body: >-
               {{ _ef_output_desired
-                 | combine({'id': elastic_fleet_output_id, 'is_default': true, 'is_default_monitoring': true}
-                           if _ef_output.status == 404 else {}) }}
+                 | combine({'id': elastic_fleet_output_id} if _ef_output.status == 404 else {}) }}
             status_code: [200]
           changed_when: true
-          when: >-
-            _ef_output.status == 404
-            or (_ef_output_current.hosts | default([]) | sort) != (_ef_output_desired.hosts | sort)
-            or _ef_output_current_cas != _ef_output_desired.ssl.certificate_authorities
+          when: _ef_output_needs_update
           no_log: "{{ elastic_fleet_no_log }}"
 
     # ------------------------------------------- Agent policies and tokens
