@@ -172,7 +172,7 @@ elastic_fleet_agent_policies:
     token_name: ansible          # default elastic_fleet_enrollment_token_name
 ```
 
-For each policy the role looks for an active enrollment token named `token_name` (Fleet stores it as `<name> (<uuid>)`) and creates one when there is none. The default name, `Default`, is the token Fleet creates with every new policy, so nothing extra is created. Revoke a token in Fleet and the next run creates a new one.
+For each policy the role looks for an active enrollment token named `token_name` (Fleet stores it as `<name> (<uuid>)`) and creates one when there is none. The lookup follows every page using Kibana's `total` metadata and the actual page size; multiple distinct active matches are rejected instead of creating another token. The default name, `Default`, is the token Fleet creates with every new policy, so nothing extra is created. Revoke a token in Fleet and the next run creates a new one.
 
 The role then publishes two facts on every host of the play, for [ansible-role-elastic-agent](https://github.com/jmaughmer/ansible-role-elastic-agent) to read in a later play:
 

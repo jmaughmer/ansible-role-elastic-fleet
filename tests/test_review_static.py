@@ -127,5 +127,25 @@ class EF07RunOnceConsistencyTests(unittest.TestCase):
         self.assertTrue(verify["run_once"])
 
 
+class EF08EnrollmentTokenPaginationTests(unittest.TestCase):
+    def test_token_lookup_reads_all_pages_and_rejects_duplicates(self):
+        first = task_named(
+            "tasks/agent_policies.yml",
+            "Fleet | Look up the first page of enrollment tokens of the agent policies",
+        )
+        self.assertIn("page=1", first["ansible.builtin.uri"]["url"])
+        remaining = task_named(
+            "tasks/agent_policies.yml", "Fleet | Look up remaining enrollment token pages"
+        )
+        self.assertIn("page={{ item.page }}", remaining["ansible.builtin.uri"]["url"])
+        plan = (ROOT / "tasks/enrollment_token_page_plan.yml").read_text()
+        self.assertIn("_ef_token_total", plan)
+        self.assertIn("range(2, _ef_token_page_count + 1)", plan)
+        duplicate = task_named(
+            "tasks/agent_policies.yml", "Fleet | Reject duplicate active enrollment tokens"
+        )
+        self.assertIn("_ef_enrollment_token_matches", str(duplicate["ansible.builtin.assert"]["that"]))
+
+
 if __name__ == "__main__":
     unittest.main()

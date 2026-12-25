@@ -40,42 +40,119 @@
   no_log: "{{ elastic_fleet_no_log }}"
 
 # ------------------------------------------------------- Enrollment tokens
-# Fleet names a token "<name> (<uuid>)", so it is matched on that prefix.
-- name: Fleet | Look up the enrollment tokens of the agent policies
+# Fleet names a token "<name> (<uuid>)", so it is matched on that prefix. Read
+# every page before deciding that a token is missing: a capped page must not
+# cause a duplicate token to be created.
+- name: Fleet | Look up the first page of enrollment tokens of the agent policies
   ansible.builtin.uri:
     url: >-
-      {{ _ef_kibana_url }}/api/fleet/enrollment_api_keys?perPage=1000&kuery={{
+      {{ _ef_kibana_url }}/api/fleet/enrollment_api_keys?perPage=100&page=1&kuery={{
          ('policy_id:"' ~ item.id ~ '"') | urlencode }}
     status_code: [200]
   loop: "{{ elastic_fleet_agent_policies }}"
   loop_control:
     label: "{{ item.id }}"
-  register: _ef_enrollment_keys
-  until: _ef_enrollment_keys is not failed
+  register: _ef_enrollment_keys_first
+  until: _ef_enrollment_keys_first is not failed
   retries: "{{ elastic_fleet_task_retries }}"
   delay: "{{ elastic_fleet_task_delay }}"
   check_mode: false
   no_log: "{{ elastic_fleet_no_log }}"
 
-- name: Fleet | Reset discovered enrollment tokens
+- name: Fleet | Verify enrollment token pagination metadata
+  ansible.builtin.assert:
+    that:
+      - item.json is defined and item.json.total is defined and item.json['items'] is defined
+    fail_msg: >-
+      Kibana did not return total/items pagination metadata for agent policy {{ item.item.id }};
+      refusing to create a token without examining every page.
+    quiet: true
+  loop: "{{ _ef_enrollment_keys_first.results }}"
+  loop_control:
+    label: "{{ item.item.id }}"
+  no_log: "{{ elastic_fleet_no_log }}"
+
+- name: Fleet | Initialize paginated enrollment token collection
   ansible.builtin.set_fact:
+    _ef_enrollment_key_page_requests: []
+    _ef_enrollment_key_items: []
+    _ef_enrollment_token_matches: {}
     _ef_enrollment_found: {}
+
+- name: Fleet | Plan remaining enrollment token pages
+  ansible.builtin.include_tasks: enrollment_token_page_plan.yml
+  loop: "{{ _ef_enrollment_keys_first.results }}"
+  loop_control:
+    loop_var: _ef_policy_tokens
+    label: "{{ _ef_policy_tokens.item.id }}"
+
+- name: Fleet | Look up remaining enrollment token pages
+  ansible.builtin.uri:
+    url: >-
+      {{ _ef_kibana_url }}/api/fleet/enrollment_api_keys?perPage={{ item.per_page }}&page={{ item.page }}&kuery={{ item.kuery }}
+    status_code: [200]
+  loop: "{{ _ef_enrollment_key_page_requests }}"
+  loop_control:
+    label: "{{ item.policy_id }} page {{ item.page }}"
+  register: _ef_enrollment_keys_rest
+  until: _ef_enrollment_keys_rest is not failed
+  retries: "{{ elastic_fleet_task_retries }}"
+  delay: "{{ elastic_fleet_task_delay }}"
+  check_mode: false
+  no_log: "{{ elastic_fleet_no_log }}"
+  when: _ef_enrollment_key_page_requests | length > 0
+
+- name: Fleet | Collect enrollment tokens from every page
+  ansible.builtin.set_fact:
+    _ef_enrollment_key_items: >-
+      {{ _ef_enrollment_key_items + ((item.json | default({}))['items'] | default([])) }}
+  loop: >-
+    {{ (_ef_enrollment_keys_first.results | default([]))
+       + (_ef_enrollment_keys_rest.results | default([])) }}
+  loop_control:
+    label: "{{ item.page | default(item.item.id | default('first page')) }}"
+  no_log: "{{ elastic_fleet_no_log }}"
+
+- name: Fleet | Match enrollment tokens across all pages
+  ansible.builtin.set_fact:
+    _ef_enrollment_token_matches: >-
+      {{ _ef_enrollment_token_matches | combine({item.id: (
+           _ef_enrollment_key_items
+           | selectattr('policy_id', 'equalto', item.id)
+           | selectattr('active', 'equalto', true)
+           | selectattr('name', 'match', _ef_token_name_re)
+           | selectattr('api_key', 'defined')
+           | map(attribute='api_key') | unique | list)}) }}
+  vars:
+    _ef_token_name_re: >-
+      ^{{ item.token_name | default(elastic_fleet_enrollment_token_name, true) | regex_escape }}( \(.*\))?$
+  loop: "{{ elastic_fleet_agent_policies }}"
+  loop_control:
+    label: "{{ item.id }}"
+  no_log: "{{ elastic_fleet_no_log }}"
+
+- name: Fleet | Reject duplicate active enrollment tokens
+  ansible.builtin.assert:
+    that:
+      - (_ef_enrollment_token_matches[item.id] | default([]) | length) <= 1
+    fail_msg: >-
+      Agent policy {{ item.id }} has more than one active enrollment token named
+      {{ item.token_name | default(elastic_fleet_enrollment_token_name, true) }}. Revoke or rename the
+      duplicates in Kibana before running this role; no new token was created.
+    quiet: true
+  loop: "{{ elastic_fleet_agent_policies }}"
+  loop_control:
+    label: "{{ item.id }}"
+  no_log: "{{ elastic_fleet_no_log }}"
 
 - name: Fleet | Pick the enrollment token of each agent policy
   ansible.builtin.set_fact:
     _ef_enrollment_found: >-
       {{ _ef_enrollment_found
-         | combine({item.item.id: (item.json['items'] | default([])
-                                   | selectattr('policy_id', 'equalto', item.item.id)
-                                   | selectattr('active', 'equalto', true)
-                                   | selectattr('name', 'match', _ef_token_name_re)
-                                   | map(attribute='api_key') | first | default(''))}) }}
-  vars:
-    _ef_token_name_re: >-
-      ^{{ item.item.token_name | default(elastic_fleet_enrollment_token_name, true) | regex_escape }}( \(.*\))?$
-  loop: "{{ _ef_enrollment_keys.results }}"
+         | combine({item.id: (_ef_enrollment_token_matches[item.id] | first | default(''))}) }}
+  loop: "{{ elastic_fleet_agent_policies }}"
   loop_control:
-    label: "{{ item.item.id }}"
+    label: "{{ item.id }}"
   no_log: "{{ elastic_fleet_no_log }}"
 
 - name: Fleet | Create missing enrollment tokens

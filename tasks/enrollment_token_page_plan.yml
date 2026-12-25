@@ -1,0 +1,26 @@
+---
+# Build page requests for one policy's first response. The actual item count is
+# used when a server caps a page, so subsequent requests cannot skip tokens.
+- name: Plan additional enrollment token pages for {{ _ef_policy_tokens.item.id }}
+  ansible.builtin.set_fact:
+    _ef_enrollment_key_page_requests: >-
+      {{ _ef_enrollment_key_page_requests + [{
+           'policy_id': _ef_policy_tokens.item.id,
+           'page': _ef_page,
+           'per_page': _ef_token_page_size,
+           'kuery': ('policy_id:"' ~ _ef_policy_tokens.item.id ~ '"') | urlencode
+         }] }}
+  vars:
+    _ef_token_response: "{{ _ef_policy_tokens.json | default({}) }}"
+    _ef_token_items: "{{ _ef_token_response['items'] | default([]) }}"
+    _ef_token_total: "{{ _ef_token_response.total | default(0) | int }}"
+    _ef_token_page_size: >-
+      {{ ([_ef_token_items | length, 1] | max) if _ef_token_total > (_ef_token_items | length)
+         else ([_ef_token_response.perPage | default(100) | int, 1] | max) }}
+    _ef_token_page_count: >-
+      {{ ((_ef_token_total / _ef_token_page_size) | int)
+         + (1 if (_ef_token_total % _ef_token_page_size) > 0 else 0) }}
+  loop: "{{ range(2, _ef_token_page_count + 1) | list }}"
+  loop_control:
+    loop_var: _ef_page
+    label: "{{ _ef_page }}"
