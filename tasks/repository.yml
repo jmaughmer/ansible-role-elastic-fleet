@@ -39,6 +39,16 @@
     - elastic_fleet_repo_source == 'elastic'
     - _ef_pkg_mgr == 'apt'
   block:
+    - name: Repository | Require signed shared Elastic apt sources
+      ansible.builtin.assert:
+        that:
+          - elastic_fleet_repo_gpgcheck | bool
+        fail_msg: >-
+          Shared Elastic apt sources require signature verification. Set
+          elastic_fleet_repo_gpgcheck: true; Trusted: yes is not supported for a source
+          shared with other Elastic roles.
+        quiet: true
+
     - name: Repository | Create the apt keyring directory
       ansible.builtin.file:
         path: "{{ _ef_apt_keyring | dirname }}"
@@ -63,18 +73,40 @@
       delay: "{{ elastic_fleet_task_delay }}"
       when: elastic_fleet_repo_gpgcheck | bool
 
+    - name: Repository | Read any existing shared Elastic apt source
+      ansible.builtin.slurp:
+        src: "{{ _ef_apt_source }}"
+      register: _ef_apt_source_existing
+      failed_when: false
+
+    - name: Repository | Record the desired shared Elastic apt source
+      ansible.builtin.set_fact:
+        _ef_apt_source_desired: |
+          Types: deb
+          URIs: {{ elastic_fleet_repo_baseurl }}
+          Suites: stable
+          Components: main
+          Signed-By: {{ _ef_apt_keyring }}
+
+    - name: Repository | Reject conflicting shared Elastic apt source
+      ansible.builtin.assert:
+        that:
+          - >-
+            (_ef_apt_source_existing.content is not defined)
+            or ((_ef_apt_source_existing.content | b64decode) == _ef_apt_source_desired)
+        fail_msg: >-
+          {{ _ef_apt_source }} already contains a different source. The Elastic roles share this
+          file; reconcile the URI and Signed-By settings deliberately instead of silently
+          overwriting another role's repository, or use a separate source path.
+        quiet: true
+
     - name: Repository | Configure Elastic apt source
       ansible.builtin.copy:
         dest: "{{ _ef_apt_source }}"
         owner: root
         group: root
         mode: "0644"
-        content: |
-          Types: deb
-          URIs: {{ elastic_fleet_repo_baseurl }}
-          Suites: stable
-          Components: main
-          {{ ('Signed-By: ' ~ _ef_apt_keyring) if elastic_fleet_repo_gpgcheck | bool else 'Trusted: yes' }}
+        content: "{{ _ef_apt_source_desired }}"
       register: _ef_apt_source_file
 
     - name: Repository | Update the apt package index

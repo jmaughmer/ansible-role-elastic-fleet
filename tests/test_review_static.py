@@ -174,5 +174,23 @@ class X02PrepareDNSTests(unittest.TestCase):
         self.assertIn("command -v dnf", prime)
 
 
+class X04SharedAptSourceTests(unittest.TestCase):
+    def test_shared_source_is_signed_and_conflicts_fail_closed(self):
+        repository = (ROOT / "tasks/repository.yml").read_text()
+        self.assertNotIn("else 'Trusted: yes'", repository)
+        source = task_named(
+            "tasks/repository.yml", "Repository | Configure Elastic apt source"
+        )["ansible.builtin.copy"]
+        self.assertEqual(source["content"], "{{ _ef_apt_source_desired }}")
+        conflict = task_named(
+            "tasks/repository.yml", "Repository | Reject conflicting shared Elastic apt source"
+        )["ansible.builtin.assert"]
+        self.assertIn("_ef_apt_source_existing.content", str(conflict["that"]))
+        required = task_named(
+            "tasks/repository.yml", "Repository | Require signed shared Elastic apt sources"
+        )["ansible.builtin.assert"]
+        self.assertIn("elastic_fleet_repo_gpgcheck", str(required["that"]))
+
+
 if __name__ == "__main__":
     unittest.main()

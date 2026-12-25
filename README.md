@@ -213,7 +213,7 @@ Change `elastic_fleet_version`. Fleet cannot upgrade an agent installed from a p
 | `satellite` | Enterprise Linux only. `elastic_fleet_satellite_repo_id`, a repository delivered by Red Hat Satellite or Katello. The role checks it is in the host's content view, can set its enabled state and content overrides, and checks that the requested version has been promoted. |
 | `none` | Whatever the host has enabled |
 
-These work exactly as in [ansible-role-kibana](https://github.com/jmaughmer/ansible-role-kibana); the variables have the `elastic_fleet_` prefix.
+These work exactly as in [ansible-role-kibana](https://github.com/jmaughmer/ansible-role-kibana); the variables have the `elastic_fleet_` prefix. On Ubuntu the shared apt source is signed with `Signed-By` only: `Trusted: yes` is rejected. If the existing shared source differs in URI or signing settings, the role stops instead of overwriting another Elastic role's configuration; reconcile the roles deliberately or use separate source paths. The shared keyring is not routinely overwritten, so rotate it deliberately after confirming the desired key.
 
 ## Firewall
 
