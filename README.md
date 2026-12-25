@@ -137,7 +137,7 @@ The material is copied to `elastic_fleet_ssl_dir` (`/etc/elastic-agent/fleet-ser
 
 With ansible-role-elastic-tls's private CA all three are the same file, so nothing needs setting.
 
-**Names in the certificate.** Agents connect to the URLs in `elastic_fleet_public_urls` and verify the name, so every host name there — typically a load balancer or virtual address — has to be a SAN in every Fleet Server's certificate, as well as the host's own name used in `elastic_fleet_url`. The role warns when one is missing.
+**Names in the certificate.** Agents connect to the URLs in `elastic_fleet_public_urls` and verify the name, so every host name there — typically a load balancer or virtual address — has to be a SAN in every Fleet Server's certificate, as well as the host's own name used in `elastic_fleet_url`. The role fails before enrollment when one is missing (or when SAN inspection fails). `elastic_fleet_allow_missing_certificate_sans: true` is an explicit override for a verified migration; independently verify every public URL from a client before using it.
 
 **Renewal.** A renewed certificate at the same path only needs a restart, which the role does in batches. Elastic Agent does not reload certificates on its own.
 

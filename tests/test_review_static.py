@@ -84,5 +84,16 @@ class EF04ElasticsearchReachabilityTests(unittest.TestCase):
         self.assertIn("_ef_es_unreachable | length == 0", connectivity["that"])
 
 
+class EF05CertificateSANTests(unittest.TestCase):
+    def test_missing_public_url_sans_fail_unless_explicitly_overridden(self):
+        defaults = yaml.safe_load((ROOT / "defaults/main.yml").read_text())
+        self.assertIs(defaults["elastic_fleet_allow_missing_certificate_sans"], False)
+        check = task_named("tasks/certificates.yml", "Certificates | Verify Fleet Server URL SANs")
+        assertions = check["ansible.builtin.assert"]
+        self.assertIn("elastic_fleet_allow_missing_certificate_sans", str(assertions["that"]))
+        self.assertIn("_ef_cert_san.rc", str(assertions["that"]))
+        self.assertNotIn("ansible.builtin.debug", check)
+
+
 if __name__ == "__main__":
     unittest.main()

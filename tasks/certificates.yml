@@ -136,7 +136,7 @@
   failed_when: false
   check_mode: false
 
-- name: Certificates | Warn about Fleet Server URLs missing from the certificate
+- name: Certificates | Verify Fleet Server URL SANs
   vars:
     _ef_cert_names: >-
       {{ (_ef_cert_san.stdout | default('') | regex_findall('DNS:([^,\s]+)'))
@@ -155,14 +155,17 @@
         {%- if not ns.ok -%}{%- set ns.missing = ns.missing + [h] -%}{%- endif -%}
       {%- endfor -%}
       {{ ns.missing }}
-  ansible.builtin.debug:
-    msg: >-
+  ansible.builtin.assert:
+    that:
+      - _ef_cert_san.rc | default(1) == 0
+      - _ef_missing | length == 0 or elastic_fleet_allow_missing_certificate_sans | bool
+    fail_msg: >-
       The Fleet Server certificate on {{ inventory_hostname }} does not name {{ _ef_missing | join(', ') }}
       (SANs: {{ _ef_cert_names | join(', ') }}). Agents connecting to those names will reject it. Add them
-      as SANs, for example in elastic_tls_certificates.
+      as SANs, for example in elastic_tls_certificates, or explicitly set
+      elastic_fleet_allow_missing_certificate_sans: true after verifying every public URL independently.
   when:
-    - _ef_cert_san.rc | default(1) == 0
-    - _ef_missing | length > 0
+    - _ef_missing | length > 0 or _ef_cert_san.rc | default(1) != 0
 
 - name: Certificates | Flag restart for certificate changes
   ansible.builtin.set_fact:

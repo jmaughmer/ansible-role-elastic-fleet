@@ -129,6 +129,10 @@ elastic_fleet_reenroll_on_change: true
 # Certificate Fleet Server serves, looked up by name in `ssl_certificates` and
 # then in `elastic_tls_ssl_certificates` (published by ansible-role-elastic-tls).
 elastic_fleet_ssl_certificate_name: "{{ inventory_hostname }}"
+# Refuse enrollment when the certificate lacks a name used by elastic_fleet_url
+# or elastic_fleet_public_urls. Enable only after an independent client has
+# verified every public URL with the replacement certificate.
+elastic_fleet_allow_missing_certificate_sans: false
 # PEM CA that issued the Fleet Server certificates. Empty = the entry's own ca.
 elastic_fleet_ssl_ca_certificate: ""
 # Path to a CA file already on the host, as an alternative to the content above.
