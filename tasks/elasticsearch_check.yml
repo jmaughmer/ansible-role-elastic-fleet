@@ -4,6 +4,14 @@
 # configured CA, accepts the token and is not older than Fleet Server.
 # Runs before anything is enrolled.
 
+- name: Elasticsearch | Select configured and bootstrap probe URLs
+  ansible.builtin.set_fact:
+    _ef_es_probe_urls: >-
+      {{ (elastic_fleet_elasticsearch_hosts
+          + ([elastic_fleet_elasticsearch_url]
+             if elastic_fleet_elasticsearch_url not in elastic_fleet_elasticsearch_hosts else []))
+         | unique | list }}
+
 - name: Elasticsearch | Probe every Elasticsearch host with the service token
   ansible.builtin.uri:
     url: "{{ item }}/"
@@ -12,7 +20,7 @@
     validate_certs: true
     timeout: "{{ elastic_fleet_api_timeout }}"
     status_code: [200]
-  loop: "{{ elastic_fleet_elasticsearch_hosts }}"
+  loop: "{{ _ef_es_probe_urls }}"
   register: _ef_es_probe
   # retry only while the host could not be reached at all; a rejection is final
   until: (_ef_es_probe.status | default(-1)) in [200, 401, 403]
@@ -38,14 +46,31 @@
     msg: "Fleet Server on {{ inventory_hostname }} cannot reach: {{ _ef_es_unreachable }}"
   when: _ef_es_unreachable | length > 0
 
+- name: Elasticsearch | Verify the selected bootstrap URL is healthy
+  ansible.builtin.assert:
+    that:
+      - >-
+        (_ef_es_probe.results
+         | selectattr('item', 'equalto', elastic_fleet_elasticsearch_url)
+         | selectattr('status', 'equalto', 200) | list | length) == 1
+    fail_msg: >-
+      The selected elastic_fleet_elasticsearch_url ({{ elastic_fleet_elasticsearch_url }}) did not return
+      HTTP 200 from {{ inventory_hostname }}. Another healthy node is not a substitute for the bootstrap
+      URL passed to elastic-agent enroll; make this URL reachable or select a validated load-balanced URL.
+    quiet: true
+
 - name: Elasticsearch | Verify connectivity and the service token
   ansible.builtin.assert:
     that:
       - _ef_es_rejected | length == 0
+      - _ef_es_unreachable | length == 0
       - _ef_es_ok_versions | length > 0
     fail_msg: >-
       {% if _ef_es_rejected | length > 0 %}Elasticsearch rejected the elastic_fleet_service_token on
       {{ _ef_es_rejected }}. It must be a valid token of the elastic/fleet-server service account.
+      {% elif _ef_es_unreachable | length > 0 %}Elasticsearch hosts unreachable from {{ inventory_hostname }}
+      with the configured CA: {{ _ef_es_unreachable }}. Every configured node must be reachable; partial
+      reachability is not accepted for Fleet Server bootstrap.
       {% else %}No Elasticsearch host is reachable from {{ inventory_hostname }} with the configured CA:
       {{ _ef_es_unreachable }}.{% endif %}
     quiet: true

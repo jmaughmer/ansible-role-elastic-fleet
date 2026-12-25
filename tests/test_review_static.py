@@ -64,5 +64,25 @@ class EF03FirewallDefaultTests(unittest.TestCase):
         self.assertIn("elastic_fleet_manage_firewall", str(verify["when"]))
 
 
+class EF04ElasticsearchReachabilityTests(unittest.TestCase):
+    def test_bootstrap_and_every_configured_node_must_be_healthy(self):
+        probe = task_named(
+            "tasks/elasticsearch_check.yml",
+            "Elasticsearch | Probe every Elasticsearch host with the service token",
+        )
+        self.assertEqual(probe["loop"], "{{ _ef_es_probe_urls }}")
+        bootstrap = task_named(
+            "tasks/elasticsearch_check.yml",
+            "Elasticsearch | Verify the selected bootstrap URL is healthy",
+        )["ansible.builtin.assert"]
+        self.assertIn("elastic_fleet_elasticsearch_url", str(bootstrap["that"]))
+        self.assertIn("equalto', 200", str(bootstrap["that"]))
+        connectivity = task_named(
+            "tasks/elasticsearch_check.yml",
+            "Elasticsearch | Verify connectivity and the service token",
+        )["ansible.builtin.assert"]
+        self.assertIn("_ef_es_unreachable | length == 0", connectivity["that"])
+
+
 if __name__ == "__main__":
     unittest.main()
