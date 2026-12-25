@@ -4,9 +4,10 @@
 # molecule/default/prepare.yml — the proven stack — reduced to its ES +
 # Kibana part (that scenario's Fleet Server deploy is THIS repo's converge,
 # so it must not happen here). The first play gets the boxes ansible-ready:
-# the lab templates self-configure labnet DNS since 2026-11-13, but the
-# resolv.conf task cures a DHCP hiccup and the dnf priming keeps a
-# boot-time DNS stall from killing the first metadata fetch. Privilege comes
+# the lab templates self-configure the VLAN 10 resolver since 2026-11-13, but
+# the resolv.conf task verifies a DHCP-provided resolver and the package
+# priming keeps a boot-time DNS stall from killing the first metadata fetch.
+# Privilege comes
 # from become: true on each play (the driver's SSH lands as a sudo user).
 - name: Get the VMs ready for ansible-core
   hosts: all
@@ -40,26 +41,47 @@
 
     # The AlmaLinux cloud templates were first booted on the LAN, so they can
     # carry a stale /etc/resolv.conf that EL9's cloud images never update
-    # (NM dns=none; cloud-init owns the file). Rewrite it from the lease.
-    - name: Point resolv.conf at the labnet DNS from DHCP
+    # (NM dns=none; cloud-init owns the file). Prefer the resolver from DHCP
+    # on the actual default interface. A gateway is tried only after a DNS
+    # probe proves that it is a resolver; a dead gateway is never a fallback.
+    - name: Point resolv.conf at a verified DHCP DNS resolver
       ansible.builtin.raw: |
-        gw=$(ip -4 route | awk '/default via/ {print $3; exit}')
-        test -n "$gw"
+        iface=$(ip -4 route show default | awk '{for (i=1; i<=NF; i++) if ($i == "dev") {print $(i+1); exit}}')
+        test -n "$iface"
+        gw=$(ip -4 route show default | awk '/default via/ {print $3; exit}')
         dns=""
-        for d in $(nmcli -t -f IP4.DNS device show eth0 | cut -d: -f2); do
-          [ "$d" = "$gw" ] && dns=$d
+        for d in $(nmcli -t -f IP4.DNS device show "$iface" | cut -d: -f2); do
+          [ -n "$d" ] && { dns=$d; break; }
         done
-        printf 'nameserver %s\n' "${dns:-$gw}" > /etc/resolv.conf
+        try_resolver() {
+          printf 'nameserver %s\n' "$1" > /etc/resolv.conf
+          getent hosts mirrors.almalinux.org >/dev/null 2>&1
+        }
+        if [ -n "$dns" ] && try_resolver "$dns"; then
+          exit 0
+        fi
+        if [ -n "$gw" ] && try_resolver "$gw"; then
+          exit 0
+        fi
+        echo "No working DNS resolver on $iface (DHCP: $dns, gateway: $gw)" >&2
+        exit 1
       changed_when: true
 
-    # Labnet DNS can hiccup while several VMs boot at once, which used to
-    # kill a first dnf call (Curl error 6). Prime name and metadata here with
-    # bounded retries; the roles' dnf then finds fresh metadata.
-    - name: Prime DNS and dnf metadata
-      ansible.builtin.raw: >-
-        /bin/sh -c "for i in 1 2 3 4 5; do
-        if getent hosts mirrors.almalinux.org && dnf -y -q makecache;
-        then exit 0; fi; sleep 10; done; exit 1"
+    # VLAN 10 DNS can hiccup while several VMs boot at once, which used to
+    # kill a first package call (Curl error 6). Prime name and metadata here
+    # with bounded retries; apt guests only need the verified resolver.
+    - name: Prime DNS and package metadata
+      ansible.builtin.raw: |
+        if command -v dnf >/dev/null 2>&1; then
+          for i in 1 2 3 4 5; do
+            if getent hosts mirrors.almalinux.org && dnf -y -q makecache; then
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
+        fi
+        getent hosts mirrors.almalinux.org
       changed_when: false
 
 - name: Install what the roles and the tests need

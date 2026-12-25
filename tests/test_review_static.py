@@ -159,5 +159,20 @@ class X01MoleculeSafetyTests(unittest.TestCase):
         self.assertIn("/root/labnet/mlab test -s default", readme)
 
 
+class X02PrepareDNSTests(unittest.TestCase):
+    def test_dhcp_resolver_is_preferred_and_package_prime_is_guarded(self):
+        resolver = task_named(
+            "molecule/default/prepare.yml", "Point resolv.conf at a verified DHCP DNS resolver"
+        )["ansible.builtin.raw"]
+        self.assertIn('device show "$iface"', resolver)
+        self.assertIn('try_resolver "$dns"', resolver)
+        self.assertIn('try_resolver "$gw"', resolver)
+        self.assertNotIn("${dns:-$gw}", resolver)
+        prime = task_named(
+            "molecule/default/prepare.yml", "Prime DNS and package metadata"
+        )["ansible.builtin.raw"]
+        self.assertIn("command -v dnf", prime)
+
+
 if __name__ == "__main__":
     unittest.main()

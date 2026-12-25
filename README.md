@@ -281,7 +281,7 @@ the Proxmox test lab's fleet onto one NIC on VLAN 10 — SELinux enforcing, the 
 containers never could: `fleet-default-es` (a single Elasticsearch node at
 the role's default `elastic_fleet_version`) and `fleet-default-kb` (Kibana) are the fixtures,
 `fleet-default-fleet` is the Fleet Server the role is applied to.
-[`prepare.yml`](molecule/default/prepare.yml) gets the VMs onto the labnet resolver, makes a
+[`prepare.yml`](molecule/default/prepare.yml) gets the VMs onto a verified VLAN 10 resolver, makes a
 test CA and a certificate for every host with ansible-role-elastic-tls, starts Elasticsearch
 with TLS on HTTP and Kibana with TLS, and creates service account tokens for `elastic/kibana`
 and `elastic/fleet-server`. Converge is the repo's own [`examples/playbook.yml`](examples/playbook.yml):
