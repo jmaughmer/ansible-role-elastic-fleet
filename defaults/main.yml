@@ -38,6 +38,12 @@ elastic_fleet_repo_baseurl: >-
   https://artifacts.elastic.co/packages/{{ _ef_major_version }}.x/{{ 'apt' if ansible_facts['os_family'] == 'Debian' else 'yum' }}
 elastic_fleet_repo_gpgkey: "https://artifacts.elastic.co/GPG-KEY-elasticsearch"
 elastic_fleet_repo_gpgcheck: true
+# Optional get_url checksum in 'sha256:<64 hex digits>' form. An existing
+# keyring must match it; replacing a different key also requires explicit rotation.
+elastic_fleet_repo_gpgkey_checksum: ""
+# Deliberately opt in to replacing a different existing apt keyring. A checksum
+# is required so the downloaded key is verified before it can replace the old one.
+elastic_fleet_repo_gpgkey_rotate: false
 
 # --- elastic_fleet_repo_source: satellite ---
 # Repository id as listed by `subscription-manager repos --list`, normally

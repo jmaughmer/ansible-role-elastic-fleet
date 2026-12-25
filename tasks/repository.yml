@@ -49,6 +49,45 @@
           shared with other Elastic roles.
         quiet: true
 
+    - name: Repository | Inspect the existing Elastic apt keyring
+      ansible.builtin.stat:
+        path: "{{ _ef_apt_keyring }}"
+        checksum_algorithm: sha256
+      register: _ef_apt_keyring_existing
+      when: elastic_fleet_repo_gpgcheck | bool
+
+    - name: Repository | Validate Elastic apt keyring checksum and rotation
+      ansible.builtin.assert:
+        that:
+          - >-
+            (elastic_fleet_repo_gpgkey_checksum | length == 0)
+            or (elastic_fleet_repo_gpgkey_checksum is match('^sha256:[0-9a-fA-F]{64}$'))
+          - >-
+            not (elastic_fleet_repo_gpgkey_rotate | bool)
+            or (elastic_fleet_repo_gpgkey_checksum | length > 0)
+          - >-
+            (not _ef_apt_keyring_existing.stat.exists)
+            or (
+              (elastic_fleet_repo_gpgkey_checksum | length > 0)
+              and (
+                (
+                  _ef_apt_keyring_existing.stat.checksum | default('')
+                ) == (
+                  elastic_fleet_repo_gpgkey_checksum
+                  | regex_replace('^sha256:', '')
+                  | lower
+                )
+                or (elastic_fleet_repo_gpgkey_rotate | bool)
+              )
+            )
+        fail_msg: >-
+          The existing Elastic apt keyring cannot be validated or differs from the requested key.
+          Set elastic_fleet_repo_gpgkey_checksum to sha256:<64 hex digits> for the intended key.
+          To replace a different existing key, also set elastic_fleet_repo_gpgkey_rotate: true.
+          No keyring download was attempted.
+        quiet: true
+      when: elastic_fleet_repo_gpgcheck | bool
+
     - name: Repository | Create the apt keyring directory
       ansible.builtin.file:
         path: "{{ _ef_apt_keyring | dirname }}"
@@ -58,12 +97,14 @@
         mode: "0755"
       when: elastic_fleet_repo_gpgcheck | bool
 
-    # Downloaded once; delete the file to fetch a rotated key.
+    # An existing keyring is accepted only when its SHA-256 matches the requested
+    # checksum. A different key requires both explicit rotation and that checksum.
     - name: Repository | Download Elastic GPG key
       ansible.builtin.get_url:
         url: "{{ elastic_fleet_repo_gpgkey }}"
         dest: "{{ _ef_apt_keyring }}"
-        force: false
+        force: "{{ elastic_fleet_repo_gpgkey_rotate | bool }}"
+        checksum: "{{ elastic_fleet_repo_gpgkey_checksum if (elastic_fleet_repo_gpgkey_checksum | length) > 0 else omit }}"
         owner: root
         group: root
         mode: "0644"
@@ -71,7 +112,21 @@
       until: _ef_apt_key is not failed
       retries: "{{ elastic_fleet_task_retries }}"
       delay: "{{ elastic_fleet_task_delay }}"
-      when: elastic_fleet_repo_gpgcheck | bool
+      when:
+        - elastic_fleet_repo_gpgcheck | bool
+        - >-
+          (not _ef_apt_keyring_existing.stat.exists)
+          or (
+            (elastic_fleet_repo_gpgkey_rotate | bool)
+            and (
+              (_ef_apt_keyring_existing.stat.checksum | default(''))
+              != (
+                elastic_fleet_repo_gpgkey_checksum
+                | regex_replace('^sha256:', '')
+                | lower
+              )
+            )
+          )
 
     - name: Repository | Read any existing shared Elastic apt source
       ansible.builtin.slurp:
