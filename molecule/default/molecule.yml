@@ -106,6 +106,9 @@ provisioner:
         elastic_fleet_kibana_username: "{{ test_admin_user }}"
         elastic_fleet_kibana_password: "{{ test_admin_password }}"
         elastic_fleet_manage_output: true
+        # Keep the scenario's default firewall posture; opt in explicitly if
+        # a lab fixture needs a firewall rule.
+        elastic_fleet_manage_firewall: false
         elastic_fleet_client_auth: optional
         elastic_fleet_no_log: false
         elastic_fleet_task_retries: 2

@@ -54,5 +54,15 @@ class EF02OutputComparisonTests(unittest.TestCase):
         self.assertIn("_ef_output_desired", update["ansible.builtin.uri"]["body"])
 
 
+class EF03FirewallDefaultTests(unittest.TestCase):
+    def test_firewall_management_is_opt_in(self):
+        defaults = yaml.safe_load((ROOT / "defaults/main.yml").read_text())
+        self.assertIs(defaults["elastic_fleet_manage_firewall"], False)
+        scenario = (ROOT / "molecule/default/molecule.yml").read_text()
+        self.assertIn("elastic_fleet_manage_firewall: false", scenario)
+        verify = task_named("molecule/default/verify.yml", "Firewalld allows 8220/tcp")
+        self.assertIn("elastic_fleet_manage_firewall", str(verify["when"]))
+
+
 if __name__ == "__main__":
     unittest.main()

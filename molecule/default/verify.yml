@@ -98,7 +98,9 @@
     - name: Firewalld allows 8220/tcp
       ansible.builtin.command: firewall-cmd --zone=public --query-port=8220/tcp
       changed_when: false
-      when: (verify_firewalld.stdout | default('') | trim) == 'active'
+      when:
+        - (verify_firewalld.stdout | default('') | trim) == 'active'
+        - elastic_fleet_manage_firewall | default(false) | bool
 
 - name: Verify Kibana knows the deployment
   hosts: kibana

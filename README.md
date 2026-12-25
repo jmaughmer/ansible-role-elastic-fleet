@@ -217,7 +217,7 @@ These work exactly as in [ansible-role-kibana](https://github.com/jmaughmer/ansi
 
 ## Firewall
 
-Port `elastic_fleet_port` (`8220/tcp`) is opened in `elastic_fleet_firewall_zone` when firewalld is running, or allowed in ufw when ufw is active (Ubuntu). The role never starts or enables a firewall. Set `elastic_fleet_manage_firewall: false` to leave the firewall alone.
+Firewall management is **off by default**. When `elastic_fleet_manage_firewall: true` is explicitly set, port `elastic_fleet_port` (`8220/tcp`) is opened in `elastic_fleet_firewall_zone` when firewalld is running, or allowed in ufw when ufw is active (Ubuntu). The default public zone has no source restriction, so enable this only with an understood trust boundary. The role never starts or enables a firewall; set `elastic_fleet_manage_firewall: false` to leave it alone.
 
 Fleet Server also needs to reach Elasticsearch (9200) and agents need to reach Fleet Server and Elasticsearch; Kibana is only reached from the first Fleet Server host, during the run.
 
@@ -292,8 +292,8 @@ idempotence → verify → destroy, and `verify.yml`:
 - Elastic Agent (running Fleet Server) is up, enabled and at the default version, and its TLS
   directory, private key, service token and state file are root-only;
 - the agent reports HEALTHY and its `fleet-server` component is healthy — another host reaches
-  Fleet Server over HTTPS on 8220 with the test CA, and `firewalld` has that port open when a
-  firewall is running (the current lab images ship none, so that check skips);
+  Fleet Server over HTTPS on 8220 with the test CA, and, when firewall management is explicitly
+  enabled, `firewalld` has that port open (the scenario uses the secure default of management off);
 - Kibana is available, its `fleet_server_hosts` record points at this Fleet Server's address, and
   the managed default output points at the test Elasticsearch cluster with the agent policy's
   enrollment token in place.
