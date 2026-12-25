@@ -43,6 +43,19 @@
       supported (installed: '{{ _ef_installed_version }}', requested: '{{ elastic_fleet_version }}').
     quiet: true
 
+- name: Preflight | Verify the installed package flavor supports Fleet Server
+  ansible.builtin.assert:
+    that:
+      - _ef_installed_version != elastic_fleet_version or _ef_package_flavor == 'servers'
+    fail_msg: >-
+      Elastic Agent {{ _ef_installed_version }} is already installed with flavor
+      '{{ _ef_package_flavor | default('unknown', true) }}', but this role requires the Fleet Server
+      flavor 'servers'. Reinstall the exact target version with ELASTIC_AGENT_FLAVOR=servers using
+      the package-supported flavor migration, or remove the basic package and run this role again.
+      Do not enroll an exact-version basic installation as a Fleet Server.
+    quiet: true
+  when: _ef_installed_version | length > 0
+
 - name: Preflight | Verify package source settings
   ansible.builtin.assert:
     that:

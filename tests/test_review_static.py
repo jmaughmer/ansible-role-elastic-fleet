@@ -95,5 +95,16 @@ class EF05CertificateSANTests(unittest.TestCase):
         self.assertNotIn("ansible.builtin.debug", check)
 
 
+class EF06PackageFlavorTests(unittest.TestCase):
+    def test_exact_basic_install_is_detected_before_enrollment(self):
+        flavor = task_named("tasks/facts.yml", "Facts | Read the installed Elastic Agent package flavor")
+        self.assertEqual(flavor["ansible.builtin.slurp"]["src"], "/var/lib/elastic-agent/.flavor")
+        check = task_named(
+            "tasks/preflight.yml", "Preflight | Verify the installed package flavor supports Fleet Server"
+        )["ansible.builtin.assert"]
+        self.assertIn("_ef_package_flavor == 'servers'", str(check["that"]))
+        self.assertIn("ELASTIC_AGENT_FLAVOR=servers", check["fail_msg"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -20,6 +20,12 @@
   failed_when: false
   check_mode: false
 
+- name: Facts | Read the installed Elastic Agent package flavor
+  ansible.builtin.slurp:
+    src: /var/lib/elastic-agent/.flavor
+  register: _ef_package_flavor_raw
+  failed_when: false
+
 - name: Facts | Query Elastic Agent service state  # noqa: command-instead-of-module
   ansible.builtin.command:
     cmd: systemctl is-active elastic-agent
@@ -48,6 +54,9 @@
          else '' }}
     _ef_is_running: "{{ (_ef_service_state.stdout | trim) == 'active' }}"
     _ef_target_version: "{{ elastic_fleet_version }}"
+    _ef_package_flavor: >-
+      {{ (_ef_package_flavor_raw.content | b64decode | trim | lower)
+         if _ef_package_flavor_raw.content is defined else '' }}
     _ef_status_url_fact: "{{ _ef_status_url }}"
     _ef_state_decoded: >-
       {{ (_ef_state_raw.content | b64decode | trim) if _ef_state_raw.content is defined else '' }}
