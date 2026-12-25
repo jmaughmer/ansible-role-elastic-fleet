@@ -50,6 +50,8 @@ elastic_fleet_satellite_repo_id: ""
 elastic_fleet_satellite_repo_state: unmanaged
 # Content overrides applied with `subscription-manager repo-override`, as strings:
 #   { timeout: "600", retries: "20", minrate: "100" }
+# Keys applied by this role are recorded in a root-only state file; keys omitted
+# from a later desired mapping are removed. Unmanaged keys are preserved.
 elastic_fleet_satellite_repo_overrides: {}
 # Run `subscription-manager refresh` once when the repository is not yet defined on the host.
 elastic_fleet_satellite_refresh: true

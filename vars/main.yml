@@ -16,6 +16,8 @@ _ef_apt_source: "/etc/apt/sources.list.d/elastic-{{ _ef_major_version }}.x.sourc
 # dnf on Enterprise Linux, apt on Ubuntu. A variable rather than a fact, because
 # ansible-role-elastic-agent runs repository.yml and install.yml without facts.yml.
 _ef_pkg_mgr: "{{ 'apt' if ansible_facts['os_family'] == 'Debian' else 'dnf' }}"
+# Root-only record of override keys applied by this role on Satellite hosts.
+_ef_sat_override_state: "{{ elastic_fleet_agent_conf_dir }}/.ansible-satellite-repo-overrides.json"
 
 # Written by elastic-agent once it is enrolled in Fleet (RPM and Debian package layout).
 _ef_fleet_enc_file: "{{ elastic_fleet_agent_conf_dir }}/fleet.enc"

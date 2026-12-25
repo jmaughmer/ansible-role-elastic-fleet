@@ -205,6 +205,40 @@
           {{ _ef_sat_repo.candidates | join(', ') }}.{% endif %}
         quiet: true
 
+    - name: Repository | Read role-owned Satellite override state
+      ansible.builtin.slurp:
+        src: "{{ _ef_sat_override_state }}"
+      register: _ef_sat_override_state_raw
+      failed_when: false
+
+    - name: Repository | Decode role-owned Satellite override state
+      ansible.builtin.set_fact:
+        _ef_sat_previous_overrides: >-
+          {{ ((_ef_sat_override_state_raw.content | b64decode | trim) | from_json)
+             if (_ef_sat_override_state_raw.content is defined
+                 and (_ef_sat_override_state_raw.content | b64decode | trim)
+                     is match('(?s)^\\[.*\\]$', multiline=True))
+             else [] }}
+
+    - name: Repository | Remove stale role-owned Satellite content overrides
+      ansible.builtin.command:
+        argv:
+          - subscription-manager
+          - repo-override
+          - "--repo={{ elastic_fleet_satellite_repo_id }}"
+          - "--remove={{ item }}"
+      loop: >-
+        {{ _ef_sat_previous_overrides
+           | difference(elastic_fleet_satellite_repo_overrides.keys() | map('lower') | list) }}
+      loop_control:
+        label: "{{ item }}"
+      register: _ef_sat_override_removals
+      until: _ef_sat_override_removals is not failed
+      retries: "{{ elastic_fleet_task_retries }}"
+      delay: "{{ elastic_fleet_task_delay }}"
+      changed_when: true
+      when: item in (_ef_sat_repo.options | default({}))
+
     - name: Repository | Set the Satellite repository enabled state
       ansible.builtin.command:
         argv:
@@ -226,7 +260,7 @@
           - subscription-manager
           - repo-override
           - "--repo={{ elastic_fleet_satellite_repo_id }}"
-          - "--add={{ item.key }}:{{ item.value }}"
+          - "--add={{ item.key | lower }}:{{ item.value }}"
       loop: "{{ elastic_fleet_satellite_repo_overrides | dict2items }}"
       loop_control:
         label: "{{ item.key }}={{ item.value }}"
@@ -236,6 +270,26 @@
       delay: "{{ elastic_fleet_task_delay }}"
       changed_when: true
       when: (_ef_sat_repo.options[item.key | lower] | default('') | string) != (item.value | string)
+
+    - name: Repository | Create Satellite override state directory
+      ansible.builtin.file:
+        path: "{{ elastic_fleet_agent_conf_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      when: (_ef_sat_previous_overrides | length) > 0 or (elastic_fleet_satellite_repo_overrides | length) > 0
+
+    - name: Repository | Record role-owned Satellite content override keys
+      ansible.builtin.copy:
+        content: |
+          {{ (elastic_fleet_satellite_repo_overrides.keys() | map('lower') | list | sort) | to_nice_json }}
+        dest: "{{ _ef_sat_override_state }}"
+        owner: root
+        group: root
+        mode: "0600"
+      # An empty desired mapping must also clear a previously non-empty record.
+      when: (_ef_sat_previous_overrides | length) > 0 or (elastic_fleet_satellite_repo_overrides | length) > 0
 
     - name: Repository | Import GPG key for the Satellite repository
       ansible.builtin.rpm_key:

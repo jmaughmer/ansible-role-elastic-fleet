@@ -192,5 +192,20 @@ class X04SharedAptSourceTests(unittest.TestCase):
         self.assertIn("elastic_fleet_repo_gpgcheck", str(required["that"]))
 
 
+class X05SatelliteOverrideTests(unittest.TestCase):
+    def test_stale_role_owned_overrides_are_removed_and_recorded(self):
+        remove = task_named(
+            "tasks/repository.yml", "Repository | Remove stale role-owned Satellite content overrides"
+        )
+        self.assertIn("--remove={{ item }}", remove["ansible.builtin.command"]["argv"])
+        self.assertIn("_ef_sat_previous_overrides", remove["loop"])
+        record = task_named(
+            "tasks/repository.yml", "Repository | Record role-owned Satellite content override keys"
+        )["ansible.builtin.copy"]
+        self.assertEqual(record["dest"], "{{ _ef_sat_override_state }}")
+        self.assertEqual(record["mode"], "0600")
+        self.assertIn(".ansible-satellite-repo-overrides.json", (ROOT / "vars/main.yml").read_text())
+
+
 if __name__ == "__main__":
     unittest.main()

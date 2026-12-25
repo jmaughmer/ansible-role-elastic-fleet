@@ -210,7 +210,7 @@ Change `elastic_fleet_version`. Fleet cannot upgrade an agent installed from a p
 | `elastic_fleet_repo_source` | Packages come from |
 |---|---|
 | `elastic` (default) | `elastic_fleet_repo_baseurl`, Elastic's public repository or a mirror of it: the yum repository on Enterprise Linux, the apt one on Ubuntu (key in `/etc/apt/keyrings/elastic.asc`, source in `/etc/apt/sources.list.d/elastic-9.x.sources`, shared with the other Elastic roles) |
-| `satellite` | Enterprise Linux only. `elastic_fleet_satellite_repo_id`, a repository delivered by Red Hat Satellite or Katello. The role checks it is in the host's content view, can set its enabled state and content overrides, and checks that the requested version has been promoted. |
+| `satellite` | Enterprise Linux only. `elastic_fleet_satellite_repo_id`, a repository delivered by Red Hat Satellite or Katello. The role checks it is in the host's content view, can set its enabled state and content overrides, and checks that the requested version has been promoted. Override keys applied by this role are recorded root-only and removed when omitted from the desired mapping; unmanaged keys are preserved. |
 | `none` | Whatever the host has enabled |
 
 These work exactly as in [ansible-role-kibana](https://github.com/jmaughmer/ansible-role-kibana); the variables have the `elastic_fleet_` prefix. On Ubuntu the shared apt source is signed with `Signed-By` only: `Trusted: yes` is rejected. If the existing shared source differs in URI or signing settings, the role stops instead of overwriting another Elastic role's configuration; reconcile the roles deliberately or use separate source paths. The shared keyring is not routinely overwritten, so rotate it deliberately after confirming the desired key.
