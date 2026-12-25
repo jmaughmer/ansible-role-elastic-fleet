@@ -1,4 +1,7 @@
 ---
+# Firewall management is intentionally additive: rules created here are not
+# purged when the desired port or management setting changes. Administrators
+# must remove role-created rules explicitly; unrelated rules are never touched.
 - name: Firewall | Check whether firewalld is running  # noqa: command-instead-of-module
   ansible.builtin.command:
     cmd: systemctl is-active firewalld

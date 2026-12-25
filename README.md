@@ -217,7 +217,7 @@ These work exactly as in [ansible-role-kibana](https://github.com/jmaughmer/ansi
 
 ## Firewall
 
-Firewall management is **off by default**. When `elastic_fleet_manage_firewall: true` is explicitly set, port `elastic_fleet_port` (`8220/tcp`) is opened in `elastic_fleet_firewall_zone` when firewalld is running, or allowed in ufw when ufw is active (Ubuntu). The default public zone has no source restriction, so enable this only with an understood trust boundary. The role never starts or enables a firewall; set `elastic_fleet_manage_firewall: false` to leave it alone.
+Firewall management is **off by default** and is **additive** when enabled. When `elastic_fleet_manage_firewall: true` is explicitly set, port `elastic_fleet_port` (`8220/tcp`) is opened in `elastic_fleet_firewall_zone` when firewalld is running, or allowed in ufw when ufw is active (Ubuntu). Changing or removing the desired port does not remove an existing role-created rule; remove that rule explicitly through your firewall automation, while unrelated rules are left untouched. The default public zone has no source restriction, so enable this only with an understood trust boundary. The role never starts or enables a firewall; set `elastic_fleet_manage_firewall: false` to leave it alone. This role does not manage fapolicyd trust files, so there is no Fleet trust file to disable or rename.
 
 Fleet Server also needs to reach Elasticsearch (9200) and agents need to reach Fleet Server and Elasticsearch; Kibana is only reached from the first Fleet Server host, during the run.
 

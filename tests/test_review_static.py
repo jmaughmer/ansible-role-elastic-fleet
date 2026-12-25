@@ -218,5 +218,14 @@ class X07KibanaFailoverExampleTests(unittest.TestCase):
             self.assertNotIn('elastic_fleet_kibana_url: "https://kb-1.example.com:5601"', text)
 
 
+class X09AdditiveFirewallPolicyTests(unittest.TestCase):
+    def test_stale_rule_and_trust_policy_is_explicit(self):
+        readme = (ROOT / "README.md").read_text()
+        self.assertIn("additive", readme)
+        self.assertIn("does not manage fapolicyd trust files", readme)
+        firewall = (ROOT / "tasks/firewall.yml").read_text()
+        self.assertIn("intentionally additive", firewall)
+
+
 if __name__ == "__main__":
     unittest.main()

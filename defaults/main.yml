@@ -228,9 +228,10 @@ elastic_fleet_enrollment_token_name: Default
 # =============================================================================
 # Operation
 # =============================================================================
-# Firewall management is opt-in: enabling it opens the port in the selected
-# zone/UFW without source restrictions. Keep it disabled unless that exposure
-# is explicitly required and the host's external filtering is understood.
+# Firewall management is opt-in and additive: enabling it opens the port in
+# the selected zone/UFW without source restrictions, and later changes do not
+# remove existing rules. Keep it disabled unless that exposure is explicitly
+# required and the host's external filtering is understood.
 elastic_fleet_manage_firewall: false
 elastic_fleet_firewall_zone: public
 
