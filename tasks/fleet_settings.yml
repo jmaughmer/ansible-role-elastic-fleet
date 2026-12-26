@@ -25,7 +25,7 @@
       retries: "{{ elastic_fleet_task_retries }}"
       delay: "{{ elastic_fleet_task_delay }}"
       check_mode: false
-      no_log: "{{ elastic_fleet_no_log }}"
+      no_log: true
 
     - name: Fleet | Verify Kibana is not older than Fleet Server
       vars:
@@ -52,7 +52,7 @@
       delay: "{{ elastic_fleet_task_delay }}"
       changed_when: false
       when: not ansible_check_mode
-      no_log: "{{ elastic_fleet_no_log }}"
+      no_log: true
 
     # ----------------------------------------------------- Fleet Server policy
     - name: Fleet | Look up the Fleet Server policy
@@ -64,7 +64,7 @@
       retries: "{{ elastic_fleet_task_retries }}"
       delay: "{{ elastic_fleet_task_delay }}"
       check_mode: false
-      no_log: "{{ elastic_fleet_no_log }}"
+      no_log: true
 
     # has_fleet_server adds the Fleet Server integration to the new policy.
     # An existing policy is left as it is: edit it in Fleet.
@@ -85,7 +85,7 @@
       register: _ef_policy_created
       changed_when: true
       when: _ef_policy.status == 404
-      no_log: "{{ elastic_fleet_no_log }}"
+      no_log: true
 
     # ------------------------------------------------------ Fleet Server hosts
     - name: Fleet | Look up the Fleet Server host entry
@@ -97,7 +97,7 @@
       retries: "{{ elastic_fleet_task_retries }}"
       delay: "{{ elastic_fleet_task_delay }}"
       check_mode: false
-      no_log: "{{ elastic_fleet_no_log }}"
+      no_log: true
 
     - name: Fleet | Compare the Fleet Server host entry
       ansible.builtin.set_fact:
@@ -139,7 +139,7 @@
         or (_ef_fleet_host_current.name | default('')) != _ef_fleet_host_desired.name
         or (_ef_fleet_host_current.host_urls | default([]) | sort) != (_ef_fleet_host_desired.host_urls | sort)
         or (_ef_fleet_host_current.is_default | default(false) | bool) != _ef_fleet_host_desired.is_default
-      no_log: "{{ elastic_fleet_no_log }}"
+      no_log: true
 
     # ------------------------------------------------- Elasticsearch output
     - name: Fleet | Manage the Elasticsearch output
@@ -159,7 +159,7 @@
           retries: "{{ elastic_fleet_task_retries }}"
           delay: "{{ elastic_fleet_task_delay }}"
           check_mode: false
-          no_log: "{{ elastic_fleet_no_log }}"
+          no_log: true
 
         - name: Fleet | Compare the Elasticsearch output
           ansible.builtin.set_fact:
@@ -219,7 +219,7 @@
             status_code: [200]
           changed_when: true
           when: _ef_output_needs_update
-          no_log: "{{ elastic_fleet_no_log }}"
+          no_log: true
 
     # ------------------------------------------- Agent policies and tokens
     - name: Fleet | Manage agent policies and enrollment tokens

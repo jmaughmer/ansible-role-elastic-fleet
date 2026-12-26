@@ -122,6 +122,7 @@
       until: (kb_status.json.status.overall.level | default('')) == 'available'
       retries: 12
       delay: 5
+      no_log: true
 
     - name: The Fleet Server host is registered and active
       ansible.builtin.uri:
@@ -133,6 +134,7 @@
         headers:
           kbn-xsrf: molecule
       register: fleet_hosts
+      no_log: true
 
     - name: Assert the registered host points at this Fleet Server
       ansible.builtin.assert:
@@ -163,6 +165,7 @@
         headers:
           kbn-xsrf: molecule
       register: fleet_output
+      no_log: true
 
     - name: Assert default output hosts include Elasticsearch IP
       ansible.builtin.assert:
@@ -179,6 +182,7 @@
         headers:
           kbn-xsrf: molecule
       register: fleet_tokens
+      no_log: true
 
     - name: Assert the agent-policy enrollment token is active
       ansible.builtin.assert:
@@ -190,3 +194,4 @@
             | selectattr('active', 'equalto', true)
             | selectattr('api_key', 'defined') | list | length > 0
         fail_msg: "enrollment_api_keys: {{ fleet_tokens.json | default({}) }}"
+      no_log: true

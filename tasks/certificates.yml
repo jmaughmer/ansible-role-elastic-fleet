@@ -58,7 +58,7 @@
     group: root
     mode: "0600"
   register: _ef_tls_key
-  no_log: "{{ elastic_fleet_no_log }}"
+  no_log: true
   diff: false
 
 # enroll takes the passphrase of an encrypted key as a file.
@@ -70,7 +70,7 @@
     group: root
     mode: "0600"
   when: (_ef_ssl_key_passphrase | length) > 0
-  no_log: "{{ elastic_fleet_no_log }}"
+  no_log: true
   diff: false
 
 - name: Certificates | Remove an unused private key passphrase
@@ -100,7 +100,7 @@
     owner: root
     group: root
     mode: "0600"
-  no_log: "{{ elastic_fleet_no_log }}"
+  no_log: true
   diff: false
 
 - name: Certificates | Verify private key matches certificate
@@ -117,7 +117,7 @@
     FS_KEY_PASSPHRASE: "{{ _ef_ssl_key_passphrase }}"
   changed_when: false
   check_mode: false
-  no_log: "{{ elastic_fleet_no_log }}"
+  no_log: true
 
 - name: Certificates | Verify certificate chains to the CA
   ansible.builtin.command:

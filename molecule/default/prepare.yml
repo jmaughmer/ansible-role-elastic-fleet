@@ -214,6 +214,7 @@
         BIN: "{{ test_es_bin }}"
         ADMIN_USER: "{{ test_admin_user }}"
         ADMIN_PASSWORD: "{{ test_admin_password }}"
+      no_log: true
 
     - name: Let Elasticsearch read the keystore and the file realm
       ansible.builtin.file:
@@ -240,6 +241,7 @@
       until: test_health.status == 200
       retries: 30
       delay: 5
+      no_log: true
 
     - name: Create the service tokens for Kibana and Fleet Server
       ansible.builtin.uri:
@@ -251,6 +253,7 @@
         ca_path: "{{ test_ca }}"
       loop: [kibana, fleet-server]
       register: test_tokens
+      no_log: true
 
     - name: Create the secrets directory on the controller
       ansible.builtin.file:
@@ -270,6 +273,7 @@
         label: "{{ item.item }}"
       delegate_to: localhost
       become: false
+      no_log: true
 
 - name: Install and start Kibana
   hosts: kibana
@@ -319,6 +323,7 @@
           xpack.encryptedSavedObjects.encryptionKey: molecule-saved-objects-key-0123456789abcdef
           telemetry.optIn: false
           telemetry.allowChangingOptInStatus: false
+      no_log: true
 
     - name: Start Kibana
       ansible.builtin.systemd:
@@ -338,3 +343,4 @@
       until: (test_kibana_status.json.status.overall.level | default('')) == 'available'
       retries: 60
       delay: 5
+      no_log: true

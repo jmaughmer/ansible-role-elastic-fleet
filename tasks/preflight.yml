@@ -115,7 +115,7 @@
       elastic_fleet_elasticsearch_url must be an https:// URL, and elastic_fleet_service_token (a token for
       the elastic/fleet-server service account, vaulted) is required.
     quiet: true
-  no_log: "{{ elastic_fleet_no_log }}"
+  no_log: true
 
 - name: Preflight | Verify Kibana settings
   ansible.builtin.assert:
@@ -132,7 +132,7 @@
       elsewhere. elastic_fleet_manage_output also needs elastic_fleet_output_hosts.
     quiet: true
   when: elastic_fleet_manage_fleet_settings | bool
-  no_log: "{{ elastic_fleet_no_log }}"
+  no_log: true
 
 - name: Preflight | Verify agent policies
   ansible.builtin.assert:
@@ -228,7 +228,7 @@
     - ansible_facts['fips'] | default(false) | bool
     - (_ef_ssl_entry.key.content | default('') | length) == 0
     - (_ef_ssl_entry.key.path | default('') | length) > 0
-  no_log: "{{ elastic_fleet_no_log }}"
+  no_log: true
 
 - name: Preflight | Verify the private key can be read in FIPS mode
   ansible.builtin.assert:
@@ -244,7 +244,7 @@
       openssl pkcs8 -topk8 -in old.key -out new.key
     quiet: true
   when: ansible_facts['fips'] | default(false) | bool
-  no_log: "{{ elastic_fleet_no_log }}"
+  no_log: true
 
 - name: Preflight | Verify TLS material
   ansible.builtin.assert:
@@ -261,4 +261,4 @@
       for Elasticsearch (elastic_fleet_elasticsearch_ca_certificate[_path], elastic_fleet_ssl_ca_certificate[_path]
       or the entry's ca). Managing Fleet settings over https also needs a CA for Kibana.
     quiet: true
-  no_log: "{{ elastic_fleet_no_log }}"
+  no_log: true

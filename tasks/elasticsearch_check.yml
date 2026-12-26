@@ -28,7 +28,7 @@
   delay: "{{ elastic_fleet_task_delay }}"
   failed_when: false
   check_mode: false
-  no_log: "{{ elastic_fleet_no_log }}"
+  no_log: true
 
 - name: Elasticsearch | Summarise probe results
   ansible.builtin.set_fact:
@@ -40,11 +40,13 @@
       {{ _ef_es_probe.results | rejectattr('status', 'in', [200, 401, 403])
          | map(attribute='item') | zip(_ef_es_probe.results | rejectattr('status', 'in', [200, 401, 403])
                                         | map(attribute='msg') | list) | map('join', ' - ') | list }}
+  no_log: true
 
 - name: Elasticsearch | Warn about unreachable Elasticsearch hosts
   ansible.builtin.debug:
     msg: "Fleet Server on {{ inventory_hostname }} cannot reach: {{ _ef_es_unreachable }}"
   when: _ef_es_unreachable | length > 0
+  no_log: true
 
 - name: Elasticsearch | Verify the selected bootstrap URL is healthy
   ansible.builtin.assert:
@@ -58,6 +60,7 @@
       HTTP 200 from {{ inventory_hostname }}. Another healthy node is not a substitute for the bootstrap
       URL passed to elastic-agent enroll; make this URL reachable or select a validated load-balanced URL.
     quiet: true
+  no_log: true
 
 - name: Elasticsearch | Verify connectivity and the service token
   ansible.builtin.assert:
@@ -74,6 +77,7 @@
       {% else %}No Elasticsearch host is reachable from {{ inventory_hostname }} with the configured CA:
       {{ _ef_es_unreachable }}.{% endif %}
     quiet: true
+  no_log: true
 
 - name: Elasticsearch | Verify Elasticsearch is not older than Fleet Server
   ansible.builtin.assert:
@@ -84,3 +88,4 @@
       and Kibana first; Fleet Server must not be newer than either.
     quiet: true
   loop: "{{ _ef_es_ok_versions }}"
+  no_log: true

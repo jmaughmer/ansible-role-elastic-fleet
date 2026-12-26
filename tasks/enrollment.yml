@@ -19,7 +19,7 @@
       fingerprint: >-
         {{ (_ef_state_salt ~ '\n' ~ (_ef_enroll_argv | join('\n')) ~ '\n'
             ~ elastic_fleet_service_token ~ '\n' ~ _ef_ssl_key_passphrase) | hash('sha256') }}
-  no_log: "{{ elastic_fleet_no_log }}"
+  no_log: true
 
 - name: Enrollment | Decide what this host needs
   ansible.builtin.set_fact:

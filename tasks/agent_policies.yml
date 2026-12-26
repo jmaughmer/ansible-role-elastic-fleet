@@ -16,7 +16,7 @@
   retries: "{{ elastic_fleet_task_retries }}"
   delay: "{{ elastic_fleet_task_delay }}"
   check_mode: false
-  no_log: "{{ elastic_fleet_no_log }}"
+  no_log: true
 
 # An existing policy is left as it is: edit it in Fleet.
 - name: Fleet | Create the agent policies
@@ -37,7 +37,7 @@
     label: "{{ item.item.id }}"
   changed_when: true
   when: item.status == 404
-  no_log: "{{ elastic_fleet_no_log }}"
+  no_log: true
 
 # ------------------------------------------------------- Enrollment tokens
 # Fleet names a token "<name> (<uuid>)", so it is matched on that prefix. Read
@@ -57,7 +57,7 @@
   retries: "{{ elastic_fleet_task_retries }}"
   delay: "{{ elastic_fleet_task_delay }}"
   check_mode: false
-  no_log: "{{ elastic_fleet_no_log }}"
+  no_log: true
 
 - name: Fleet | Verify enrollment token pagination metadata
   ansible.builtin.assert:
@@ -70,7 +70,7 @@
   loop: "{{ _ef_enrollment_keys_first.results }}"
   loop_control:
     label: "{{ item.item.id }}"
-  no_log: "{{ elastic_fleet_no_log }}"
+  no_log: true
 
 - name: Fleet | Initialize paginated enrollment token collection
   ansible.builtin.set_fact:
@@ -78,6 +78,7 @@
     _ef_enrollment_key_items: []
     _ef_enrollment_token_matches: {}
     _ef_enrollment_found: {}
+  no_log: true
 
 - name: Fleet | Plan remaining enrollment token pages
   ansible.builtin.include_tasks: enrollment_token_page_plan.yml
@@ -85,6 +86,7 @@
   loop_control:
     loop_var: _ef_policy_tokens
     label: "{{ _ef_policy_tokens.item.id }}"
+  no_log: true
 
 - name: Fleet | Look up remaining enrollment token pages
   ansible.builtin.uri:
@@ -99,7 +101,7 @@
   retries: "{{ elastic_fleet_task_retries }}"
   delay: "{{ elastic_fleet_task_delay }}"
   check_mode: false
-  no_log: "{{ elastic_fleet_no_log }}"
+  no_log: true
   when: _ef_enrollment_key_page_requests | length > 0
 
 - name: Fleet | Collect enrollment tokens from every page
@@ -111,7 +113,7 @@
        + (_ef_enrollment_keys_rest.results | default([])) }}
   loop_control:
     label: "{{ item.page | default(item.item.id | default('first page')) }}"
-  no_log: "{{ elastic_fleet_no_log }}"
+  no_log: true
 
 - name: Fleet | Match enrollment tokens across all pages
   ansible.builtin.set_fact:
@@ -129,7 +131,7 @@
   loop: "{{ elastic_fleet_agent_policies }}"
   loop_control:
     label: "{{ item.id }}"
-  no_log: "{{ elastic_fleet_no_log }}"
+  no_log: true
 
 - name: Fleet | Reject duplicate active enrollment tokens
   ansible.builtin.assert:
@@ -143,7 +145,7 @@
   loop: "{{ elastic_fleet_agent_policies }}"
   loop_control:
     label: "{{ item.id }}"
-  no_log: "{{ elastic_fleet_no_log }}"
+  no_log: true
 
 - name: Fleet | Pick the enrollment token of each agent policy
   ansible.builtin.set_fact:
@@ -153,7 +155,7 @@
   loop: "{{ elastic_fleet_agent_policies }}"
   loop_control:
     label: "{{ item.id }}"
-  no_log: "{{ elastic_fleet_no_log }}"
+  no_log: true
 
 - name: Fleet | Create missing enrollment tokens
   ansible.builtin.uri:
@@ -169,7 +171,7 @@
   register: _ef_enrollment_created
   changed_when: true
   when: (_ef_enrollment_found | default({}))[item.id] | default('') | length == 0
-  no_log: "{{ elastic_fleet_no_log }}"
+  no_log: true
 
 # ------------------------------------------------------------------ Publish
 # Read by ansible-role-elastic-agent, from any host of this play:
@@ -182,4 +184,4 @@
                                                              | zip(_ef_created | map(attribute='json.item.api_key')))) }}
   vars:
     _ef_created: "{{ _ef_enrollment_created.results | selectattr('json', 'defined') | list }}"
-  no_log: "{{ elastic_fleet_no_log }}"
+  no_log: true

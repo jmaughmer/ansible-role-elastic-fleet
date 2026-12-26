@@ -109,7 +109,7 @@ provisioner:
         # a lab fixture needs a firewall rule.
         elastic_fleet_manage_firewall: false
         elastic_fleet_client_auth: optional
-        elastic_fleet_no_log: false
+        elastic_fleet_no_log: true
         elastic_fleet_task_retries: 2
         elastic_fleet_task_delay: 5
 

@@ -24,3 +24,4 @@
   loop_control:
     loop_var: _ef_page
     label: "{{ _ef_page }}"
+  no_log: true
