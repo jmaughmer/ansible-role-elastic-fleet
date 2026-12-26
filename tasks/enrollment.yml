@@ -4,6 +4,7 @@
 # in a root-only state file, and re-enrolls when they change.
 
 - name: Enrollment | Choose fingerprint salt
+  no_log: true
   ansible.builtin.set_fact:
     _ef_state_salt: >-
       {{ _ef_state.salt | default(lookup('ansible.builtin.password', '/dev/null',
@@ -22,6 +23,7 @@
   no_log: true
 
 - name: Enrollment | Decide what this host needs
+  no_log: true
   ansible.builtin.set_fact:
     _ef_reenroll_required: >-
       {{ (_ef_is_enrolled | bool) and (_ef_state.fingerprint | default('')) != _ef_state_desired.fingerprint }}
@@ -29,6 +31,7 @@
 # Hosts already serving are handled in batches by rolling_restart.yml: version
 # changes always, re-enrollment and restarts when allowed.
 - name: Enrollment | Plan rolling changes
+  no_log: true
   ansible.builtin.set_fact:
     _ef_rolling_reenroll: "{{ (_ef_reenroll_required | bool) and (elastic_fleet_reenroll_on_change | bool) }}"
     _ef_needs_rolling: >-
@@ -39,6 +42,7 @@
               or ((_ef_restart_required | bool) and (elastic_fleet_restart_on_change | bool))) }}
 
 - name: Enrollment | Report a re-enrollment that was skipped
+  no_log: true
   ansible.builtin.debug:
     msg: >-
       The enrollment settings of {{ inventory_hostname }} changed (URLs, policy, certificate paths or
@@ -49,6 +53,7 @@
     - not (elastic_fleet_reenroll_on_change | bool)
 
 - name: Enrollment | Report a restart that was skipped
+  no_log: true
   ansible.builtin.debug:
     msg: >-
       {{ inventory_hostname }} has certificate changes that need a restart, but

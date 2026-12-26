@@ -19,6 +19,7 @@
     path: "{{ _ef_state_file }}"
   register: _ef_enroll_previous_state_stat
   delegate_to: "{{ _ef_target }}"
+  no_log: true
 
 - name: Enroll | Read the prior role enrollment record
   ansible.builtin.slurp:
@@ -31,6 +32,7 @@
 - name: Enroll | Initialize enrollment recovery markers
   ansible.builtin.set_fact:
     _ef_enroll_state_completed: false
+  no_log: true
 
 - name: Enroll | Enroll Fleet Server with recovery
   block:
@@ -66,6 +68,7 @@
     - name: Enroll | Mark the enrollment record completed
       ansible.builtin.set_fact:
         _ef_enroll_state_completed: "{{ _ef_enroll_state_recorded is succeeded }}"
+      no_log: true
 
     - name: "Enroll | Start Elastic Agent: {{ _ef_target }}"
       ansible.builtin.systemd:
@@ -110,6 +113,7 @@
         - not _ef_enroll_previous_state_stat.stat.exists
         - not (_ef_enroll_state_completed | bool)
       ignore_errors: true
+      no_log: true
 
     # Restore the service state observed before the stop. Recovery errors are
     # deliberately ignored so the original enrollment error remains visible.

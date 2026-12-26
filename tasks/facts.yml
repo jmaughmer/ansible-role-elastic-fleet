@@ -38,12 +38,14 @@
   ansible.builtin.stat:
     path: "{{ _ef_fleet_enc_file }}"
   register: _ef_fleet_enc
+  no_log: true
 
 - name: Facts | Read the recorded enrollment state
   ansible.builtin.slurp:
     src: "{{ _ef_state_file }}"
   register: _ef_state_raw
   failed_when: false
+  no_log: true
 
 - name: Facts | Set Fleet Server facts
   ansible.builtin.set_fact:
@@ -61,6 +63,7 @@
     _ef_state_decoded: >-
       {{ (_ef_state_raw.content | b64decode | trim) if _ef_state_raw.content is defined else '' }}
     _ef_restart_required: false
+  no_log: true
 
 # A zero-byte or truncated state file still reads back, and from_json fails on
 # it: anything that is not one complete JSON object means "not enrolled yet",
@@ -71,6 +74,7 @@
       {{ (_ef_state_decoded | from_json)
          if (_ef_state_decoded is match('(?s)^\{.*\}$', multiline=True))
          else {} }}
+  no_log: true
 
 # Enrolled by this role: Fleet's own state file exists and the role recorded
 # the settings it enrolled with. Anything else is enrolled from scratch.
@@ -78,3 +82,14 @@
   ansible.builtin.set_fact:
     _ef_version_changing: "{{ (_ef_installed_version | length) > 0 and _ef_installed_version != elastic_fleet_version }}"
     _ef_is_enrolled: "{{ _ef_fleet_enc.stat.exists and (_ef_state.fingerprint | default('') | length) > 0 }}"
+  no_log: true
+
+# Report only metadata about the record. The raw registered value and decoded
+# state remain available internally for parsing and enrollment decisions.
+- name: Facts | Report recorded enrollment state summary
+  ansible.builtin.debug:
+    msg: >-
+      Recorded enrollment state: {{ 'read' if _ef_state_raw.content is defined else 'unavailable' }};
+      {{ 'complete JSON object' if (_ef_state_decoded is match('(?s)^\{.*\}$', multiline=True))
+         else 'absent or malformed' }}.
+  no_log: true
