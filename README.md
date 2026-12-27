@@ -321,6 +321,23 @@ and an isolated ephemeral directory per run:
 LAB_TEMPLATE=template-alma10 /root/labnet/mlab test -s default
 ```
 
+`mlab` claims VMIDs from the ephemeral 9400–9499 band. Direct invocation fails closed: every platform
+requires `LAB_VMID_0`, `LAB_VMID_1` and `LAB_VMID_2`; there are no VMID fallbacks. Set `MLAB_RESUME=1`
+to resume an existing run with its assigned VMIDs. The driver overrides are:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `LAB_PROXMOX_SECRETS` | `/root/.config/molecule/proxmox-secrets.yml` | Proxmox connection secrets file on the control machine |
+| `LAB_NODE` | `galactica` | Proxmox node running the scenario |
+| `LAB_SSH_USER` | `labadmin` | SSH user used by the driver |
+| `LAB_SSH_KEY` | `/root/.ssh/id_ed25519` | SSH private key used by the driver |
+| `LAB_FULL` | `true` | Enable the driver's full VM lifecycle handling |
+| `LAB_STORAGE` | `galactica-fast` | Proxmox storage for VM disks |
+| `LAB_POOL` | `testlab` | Proxmox resource pool |
+| `LAB_TIMEOUT` | `300` | Driver operation timeout in seconds |
+| `LAB_TEMPLATE` | `template-alma9` | Guest template; also supports `template-alma10` |
+| `MLAB_RESUME` | unset | Set to `1` to resume the existing ephemeral run |
+
 Lint with `yamllint .` and `ansible-lint` (configured by [`.yamllint`](.yamllint) and
 [`.ansible-lint`](.ansible-lint)). There is no CI; run lint locally and the scenario through
 `mlab` on the control machine.

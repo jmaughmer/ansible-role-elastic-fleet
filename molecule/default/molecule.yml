@@ -98,6 +98,7 @@ provisioner:
         # Same wiring ansible-role-elastic-agent's scenario uses (its
         # group_vars/fleet_server.yml), proven end to end.
         elastic_fleet_version: "{{ test_default_version }}"
+        elastic_fleet_url: "https://{{ test_fleet_address }}:8220"
         elastic_fleet_public_urls: ["https://{{ test_fleet_address }}:8220"]
         elastic_fleet_elasticsearch_hosts: ["https://{{ test_es_address }}:9200"]
         elastic_fleet_service_token: "{{ lookup('ansible.builtin.file', test_secrets_dir ~ '/fleet_server_service_token') }}"

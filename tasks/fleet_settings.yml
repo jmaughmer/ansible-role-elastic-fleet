@@ -133,6 +133,10 @@
           {{ _ef_fleet_host_desired
              | combine({'id': elastic_fleet_server_host_id} if _ef_fleet_host.status == 404 else {}) }}
         status_code: [200]
+      register: _ef_fleet_host_written
+      until: _ef_fleet_host_written is not failed
+      retries: "{{ elastic_fleet_task_retries }}"
+      delay: "{{ elastic_fleet_task_delay }}"
       changed_when: true
       when: >-
         _ef_fleet_host.status == 404
@@ -217,6 +221,10 @@
               {{ _ef_output_desired
                  | combine({'id': elastic_fleet_output_id} if _ef_output.status == 404 else {}) }}
             status_code: [200]
+          register: _ef_output_written
+          until: _ef_output_written is not failed
+          retries: "{{ elastic_fleet_task_retries }}"
+          delay: "{{ elastic_fleet_task_delay }}"
           changed_when: true
           when: _ef_output_needs_update
           no_log: true

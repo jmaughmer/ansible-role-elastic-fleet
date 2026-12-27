@@ -172,6 +172,7 @@
   changed_when: true
   when: (_ef_enrollment_found | default({}))[item.id] | default('') | length == 0
   no_log: true
+  diff: false
 
 # ------------------------------------------------------------------ Publish
 # Read by ansible-role-elastic-agent, from any host of this play:
@@ -185,3 +186,4 @@
   vars:
     _ef_created: "{{ _ef_enrollment_created.results | selectattr('json', 'defined') | list }}"
   no_log: true
+  diff: false

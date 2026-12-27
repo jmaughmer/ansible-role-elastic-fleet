@@ -158,6 +158,8 @@
         owner: root
         group: elasticsearch
         mode: "0640"
+      no_log: true
+      diff: false
       loop:
         - {src: "/etc/pki/elastic-tls/certs/{{ inventory_hostname }}.crt", dest: http.crt}
         - {src: "/etc/pki/elastic-tls/private/{{ inventory_hostname }}.key", dest: http.key}
@@ -215,13 +217,14 @@
         ADMIN_USER: "{{ test_admin_user }}"
         ADMIN_PASSWORD: "{{ test_admin_password }}"
       no_log: true
+      diff: false
 
     - name: Let Elasticsearch read the keystore and the file realm
       ansible.builtin.file:
         path: "{{ test_es_conf }}/{{ item }}"
         owner: root
         group: elasticsearch
-        mode: "0660"
+        mode: "0640"
       loop: [elasticsearch.keystore, users, users_roles]
 
     - name: Start Elasticsearch
@@ -254,6 +257,7 @@
       loop: [kibana, fleet-server]
       register: test_tokens
       no_log: true
+      diff: false
 
     - name: Create the secrets directory on the controller
       ansible.builtin.file:
@@ -274,6 +278,7 @@
       delegate_to: localhost
       become: false
       no_log: true
+      diff: false
 
 - name: Install and start Kibana
   hosts: kibana
@@ -301,6 +306,8 @@
         owner: root
         group: kibana
         mode: "0640"
+      no_log: true
+      diff: false
       loop:
         - {src: "/etc/pki/elastic-tls/certs/{{ inventory_hostname }}.crt", dest: kibana.crt}
         - {src: "/etc/pki/elastic-tls/private/{{ inventory_hostname }}.key", dest: kibana.key}
@@ -311,7 +318,7 @@
         dest: /etc/kibana/kibana.yml
         owner: root
         group: kibana
-        mode: "0660"
+        mode: "0640"
         content: |
           server.host: 0.0.0.0
           server.ssl.enabled: true
@@ -324,6 +331,7 @@
           telemetry.optIn: false
           telemetry.allowChangingOptInStatus: false
       no_log: true
+      diff: false
 
     - name: Start Kibana
       ansible.builtin.systemd:

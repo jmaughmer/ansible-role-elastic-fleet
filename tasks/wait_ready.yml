@@ -10,7 +10,7 @@
     url: "{{ hostvars[_ef_wait_host]._ef_status_url_fact }}"
     # Installed from inline content or from a path on the host (as
     # ansible-role-elastic-tls provides it); either way it ends up in this file.
-    ca_path: "{{ _ef_server_ca_file if hostvars[_ef_wait_host]._ef_has_server_ca_fact | bool else omit }}"
+    ca_path: "{{ hostvars[_ef_wait_host]._ef_server_ca_file if hostvars[_ef_wait_host]._ef_has_server_ca_fact | bool else omit }}"
     validate_certs: true
     timeout: "{{ elastic_fleet_api_timeout }}"
     status_code: [200, 503]

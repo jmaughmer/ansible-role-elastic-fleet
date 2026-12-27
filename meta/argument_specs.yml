@@ -1,0 +1,373 @@
+---
+# Public role inputs. Internal _ef_* values in vars/main.yml are deliberately
+# not part of the interface.
+argument_specs:
+  main:
+    options:
+      elastic_fleet_supported_distributions:
+        type: list
+        elements: str
+        default: [RedHat, AlmaLinux, Rocky, Ubuntu]
+        description: Distributions accepted by preflight.
+      elastic_fleet_version:
+        type: str
+        default: "9.5.4"
+        description: Exact elastic-agent release, which carries Fleet Server.
+      elastic_fleet_repo_source:
+        type: str
+        default: elastic
+        choices: [elastic, satellite, none]
+        description: Package repository source.
+      elastic_fleet_repo_baseurl:
+        type: str
+        default: "https://artifacts.elastic.co/packages/{{ _ef_major_version }}.x/{{ 'apt' if ansible_facts['os_family'] == 'Debian' else 'yum' }}"
+        description: Elastic public repository or mirror base URL.
+      elastic_fleet_repo_gpgkey:
+        type: str
+        default: https://artifacts.elastic.co/GPG-KEY-elasticsearch
+        description: URL of the Elastic repository GPG key.
+      elastic_fleet_repo_gpgcheck:
+        type: bool
+        default: true
+        description: Require signed Elastic packages and apt metadata.
+      elastic_fleet_repo_gpgkey_checksum:
+        type: str
+        default: ""
+        description: Optional sha256:<64 hex digits> checksum for the downloaded key.
+      elastic_fleet_repo_gpgkey_rotate:
+        type: bool
+        default: false
+        description: Allow explicit replacement of a different existing apt keyring.
+      elastic_fleet_satellite_repo_id:
+        type: str
+        default: ""
+        description: Satellite or Katello repository ID as shown by subscription-manager.
+      elastic_fleet_satellite_repo_state:
+        type: str
+        default: unmanaged
+        choices: [unmanaged, enabled, disabled]
+        description: Enabled state managed through subscription-manager.
+      elastic_fleet_satellite_repo_overrides:
+        type: dict
+        default: {}
+        description: Satellite content override keys and values applied by this role.
+      elastic_fleet_satellite_refresh:
+        type: bool
+        default: true
+        description: Refresh subscription-manager repositories when a repository is undefined.
+      elastic_fleet_satellite_gpgkey:
+        type: str
+        default: ""
+        description: Optional Satellite repository GPG key URL or host path.
+      elastic_fleet_package_version_check:
+        type: bool
+        default: true
+        description: Check that the requested package version is available before installation.
+      elastic_fleet_package_flavor:
+        type: str
+        default: servers
+        choices: [servers, basic]
+        description: Elastic Agent package flavor requested on first installation.
+      elastic_fleet_group:
+        type: str
+        default: fleet_server
+        description: Inventory group containing all Fleet Servers.
+      elastic_fleet_agent_conf_dir:
+        type: str
+        default: /etc/elastic-agent
+        description: Elastic Agent configuration directory fixed by the package.
+      elastic_fleet_ssl_dir:
+        type: str
+        default: /etc/elastic-agent/fleet-server
+        description: Root-only directory for Fleet Server TLS material and service token.
+      elastic_fleet_bind_host:
+        type: str
+        default: 0.0.0.0
+        description: Address on which Fleet Server listens.
+      elastic_fleet_port:
+        type: int
+        default: 8220
+        description: TCP port on which Fleet Server listens.
+      elastic_fleet_url:
+        type: str
+        default: "https://{{ inventory_hostname }}:{{ elastic_fleet_port }}"
+        description: URL this agent uses to reach its own Fleet Server during enrollment.
+      elastic_fleet_public_urls:
+        type: list
+        elements: str
+        default: >-
+          {{ groups[elastic_fleet_group] | default([])
+             | map('regex_replace', '^', 'https://') | map('regex_replace', '$', ':' ~ elastic_fleet_port) | list }}
+        description: URLs registered in Fleet and required as certificate SANs.
+      elastic_fleet_policy_id:
+        type: str
+        default: fleet-server-policy
+        description: Agent policy into which this Fleet Server enrolls.
+      elastic_fleet_policy_name:
+        type: str
+        default: Fleet Server Policy
+        description: Name used when creating the Fleet Server policy.
+      elastic_fleet_policy_namespace:
+        type: str
+        default: default
+        description: Fleet namespace used when creating the Fleet Server policy.
+      elastic_fleet_policy_description:
+        type: str
+        default: Managed by Ansible (ansible-role-elastic-fleet)
+        description: Description used when creating the Fleet Server policy.
+      elastic_fleet_policy_system_monitoring:
+        type: bool
+        default: true
+        description: Add the System integration when creating the Fleet Server policy.
+      elastic_fleet_policy_monitoring_enabled:
+        type: list
+        elements: str
+        default: [logs, metrics]
+        description: Agent self-monitoring integrations enabled on policy creation.
+      elastic_fleet_client_auth:
+        type: str
+        default: none
+        choices: [none, optional, required]
+        description: Client certificate authentication required from connecting agents.
+      elastic_fleet_enroll_timeout:
+        type: int
+        default: 600
+        description: Seconds enroll waits for Fleet Server startup.
+      elastic_fleet_enroll_extra_args:
+        type: list
+        elements: str
+        default: []
+        description: Extra arguments appended to elastic-agent enroll.
+      elastic_fleet_reenroll_on_change:
+        type: bool
+        default: true
+        description: Re-enroll a running Fleet Server when enrollment settings change.
+      elastic_fleet_force_unrecognized_enrollment:
+        type: bool
+        default: false
+        description: Explicitly allow replacement of an existing enrollment without a valid role record.
+      elastic_fleet_ssl_certificate_name:
+        type: str
+        default: "{{ inventory_hostname }}"
+        description: Certificate entry name looked up in ssl_certificates and elastic_tls_ssl_certificates.
+      elastic_fleet_allow_missing_certificate_sans:
+        type: bool
+        default: false
+        description: Allow enrollment with missing URL SANs after independent verification.
+      elastic_fleet_ssl_ca_certificate:
+        type: str
+        default: ""
+        description: PEM CA for Fleet Server certificates when the certificate entry has no CA.
+      elastic_fleet_ssl_ca_certificate_path:
+        type: str
+        default: ""
+        description: Path to a Fleet Server CA file already on the host.
+      elastic_fleet_elasticsearch_group:
+        type: str
+        default: elasticsearch
+        description: Inventory group used to build Elasticsearch hosts.
+      elastic_fleet_elasticsearch_port:
+        type: int
+        default: 9200
+        description: HTTPS port used to build default Elasticsearch hosts.
+      elastic_fleet_elasticsearch_hosts:
+        type: list
+        elements: str
+        default: >-
+          {{ groups[elastic_fleet_elasticsearch_group] | default([])
+             | map('regex_replace', '^', 'https://') | map('regex_replace', '$', ':' ~ elastic_fleet_elasticsearch_port) | list }}
+        description: Elasticsearch nodes checked by the role and used for the output.
+      elastic_fleet_elasticsearch_url:
+        type: str
+        default: "{{ elastic_fleet_elasticsearch_hosts | first | default('') }}"
+        description: Elasticsearch URL passed to Fleet Server enrollment.
+      elastic_fleet_elasticsearch_ca_certificate:
+        type: str
+        default: ""
+        description: PEM CA for Elasticsearch HTTP certificates.
+      elastic_fleet_elasticsearch_ca_certificate_path:
+        type: str
+        default: ""
+        description: Path to an Elasticsearch CA file already on the host.
+      elastic_fleet_service_token:
+        type: str
+        default: ""
+        description: Token for the elastic/fleet-server service account; vault this value.
+      elastic_fleet_elasticsearch_check:
+        type: bool
+        default: true
+        description: Check connectivity, service token and version compatibility before enrollment.
+      elastic_fleet_manage_fleet_settings:
+        type: bool
+        default: true
+        description: Manage Fleet setup, policies, hosts and related settings through Kibana.
+      elastic_fleet_kibana_group:
+        type: str
+        default: kibana
+        description: Inventory group used to build the default Kibana URL.
+      elastic_fleet_kibana_url:
+        type: str
+        default: "https://{{ (groups[elastic_fleet_kibana_group] | default(['localhost'])) | first }}:5601"
+        description: Kibana URL used by the Fleet API.
+      elastic_fleet_kibana_api_key:
+        type: str
+        default: ""
+        description: Encoded Kibana API key; an alternative to username and password.
+      elastic_fleet_kibana_username:
+        type: str
+        default: elastic
+        description: Kibana user allowed to manage Fleet when no API key is supplied.
+      elastic_fleet_kibana_password:
+        type: str
+        default: ""
+        description: Password for elastic_fleet_kibana_username; vault this value.
+      elastic_fleet_kibana_ca_certificate:
+        type: str
+        default: ""
+        description: PEM CA for the Kibana certificate.
+      elastic_fleet_kibana_ca_certificate_path:
+        type: str
+        default: ""
+        description: Path to a Kibana CA file already on the host.
+      elastic_fleet_server_host_id:
+        type: str
+        default: fleet-default-fleet-server-host
+        description: Fleet Server host entry ID in Fleet.
+      elastic_fleet_server_host_name:
+        type: str
+        default: Default
+        description: Name of the Fleet Server host entry.
+      elastic_fleet_server_host_is_default:
+        type: bool
+        default: true
+        description: Mark the Fleet Server host entry as the default.
+      elastic_fleet_manage_output:
+        type: bool
+        default: false
+        description: Manage the default Elasticsearch output through the Fleet API.
+      elastic_fleet_output_id:
+        type: str
+        default: fleet-default-output
+        description: Elasticsearch output ID in Fleet.
+      elastic_fleet_output_name:
+        type: str
+        default: default
+        description: Name of the managed Elasticsearch output.
+      elastic_fleet_output_hosts:
+        type: list
+        elements: str
+        default: "{{ elastic_fleet_elasticsearch_hosts }}"
+        description: Hosts written to the managed Elasticsearch output.
+      elastic_fleet_agent_policies:
+        type: list
+        elements: dict
+        default:
+          - id: agent-policy
+            name: Agent Policy
+        description: Agent policies and enrollment tokens managed for ordinary Elastic Agents.
+        options:
+          id:
+            type: str
+            required: true
+            description: Policy ID; must differ from elastic_fleet_policy_id.
+          name:
+            type: str
+            required: true
+            description: Policy name used on creation.
+          namespace:
+            type: str
+            default: default
+            description: Fleet namespace used on creation.
+          description:
+            type: str
+            default: Managed by Ansible (ansible-role-elastic-fleet)
+            description: Policy description used on creation.
+          system_monitoring:
+            type: bool
+            default: true
+            description: Add the System integration on creation.
+          monitoring_enabled:
+            type: list
+            elements: str
+            default: [logs, metrics]
+            description: Agent self-monitoring integrations enabled on creation.
+          token_name:
+            type: str
+            default: Default
+            description: Active enrollment token name to reuse or create.
+      elastic_fleet_agent_policy_description:
+        type: str
+        default: Managed by Ansible (ansible-role-elastic-fleet)
+        description: Default description for newly created agent policies.
+      elastic_fleet_enrollment_token_name:
+        type: str
+        default: Default
+        description: Enrollment token name reused or created for each agent policy.
+      elastic_fleet_manage_firewall:
+        type: bool
+        default: false
+        description: Opt in to additive firewall management for the Fleet Server port.
+      elastic_fleet_firewall_zone:
+        type: str
+        default: public
+        description: firewalld zone used when firewall management is enabled.
+      elastic_fleet_restart_on_change:
+        type: bool
+        default: true
+        description: Restart running Fleet Servers when enrollment or certificate settings change.
+      elastic_fleet_force_restart:
+        type: bool
+        default: false
+        description: Restart running Fleet Servers even when no other change is needed.
+      elastic_fleet_restart_batch_size:
+        type: int
+        default: 1
+        description: Number of running Fleet Servers changed in each rolling batch.
+      elastic_fleet_restart_pause_seconds:
+        type: int
+        default: 0
+        description: Pause between rolling restart batches.
+      elastic_fleet_ready_retries:
+        type: int
+        default: 60
+        description: Number of readiness probes before failing.
+      elastic_fleet_ready_delay:
+        type: int
+        default: 5
+        description: Seconds between readiness probes.
+      elastic_fleet_task_retries:
+        type: int
+        default: 3
+        description: Retries for repository, Elasticsearch and Kibana tasks.
+      elastic_fleet_task_delay:
+        type: int
+        default: 15
+        description: Seconds between task retries.
+      elastic_fleet_download_async_timeout:
+        type: int
+        default: 3600
+        description: Package download asynchronous job timeout in seconds.
+      elastic_fleet_download_async_poll:
+        type: int
+        default: 15
+        description: Seconds between package download asynchronous polls.
+      elastic_fleet_repo_timeout:
+        type: int
+        default: 120
+        description: Per-request repository timeout in seconds.
+      elastic_fleet_repo_retries:
+        type: int
+        default: 10
+        description: Repository request retries.
+      elastic_fleet_dnf_lock_timeout:
+        type: int
+        default: 300
+        description: dnf lock timeout in seconds.
+      elastic_fleet_api_timeout:
+        type: int
+        default: 30
+        description: Per-request Elasticsearch, Kibana and status HTTP timeout in seconds.
+      elastic_fleet_no_log:
+        type: bool
+        default: true
+        description: Legacy public suppression setting retained for compatibility; credential tasks always use no_log.

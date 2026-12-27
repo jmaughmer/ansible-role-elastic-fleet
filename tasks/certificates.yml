@@ -164,6 +164,7 @@
       (SANs: {{ _ef_cert_names | join(', ') }}). Agents connecting to those names will reject it. Add them
       as SANs, for example in elastic_tls_certificates, or explicitly set
       elastic_fleet_allow_missing_certificate_sans: true after verifying every public URL independently.
+    quiet: true
   when:
     - _ef_missing | length > 0 or _ef_cert_san.rc | default(1) != 0
 

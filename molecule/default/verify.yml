@@ -54,7 +54,10 @@
           - test_json.components | default([])
             | selectattr('id', 'match', '^fleet-server')
             | selectattr('state', 'in', [2, 'HEALTHY']) | list | length == 1
-        fail_msg: "{{ fleet_status.stdout }}"
+        fail_msg: >-
+          Elastic Agent did not report a connected, healthy Fleet Server component.
+          Agent status: {{ fleet_status.stdout }}
+        quiet: true
 
     - name: Gather package facts
       ansible.builtin.package_facts:
@@ -65,6 +68,7 @@
         that:
           - "'elastic-agent' in ansible_facts.packages"
           - ansible_facts.packages['elastic-agent'][0].version == test_default_version
+        quiet: true
 
     - name: TLS directory, key, service token and state file have restricted permissions
       ansible.builtin.stat:
@@ -140,7 +144,10 @@
       ansible.builtin.assert:
         that:
           - fleet_hosts.json | to_json is search(test_fleet_address)
-        fail_msg: "fleet_server_hosts: {{ fleet_hosts.json | default({}) }}"
+        fail_msg: >-
+          The Kibana Fleet Server host list does not contain {{ test_fleet_address }}:
+          {{ fleet_hosts.json | default({}) | to_json }}
+        quiet: true
 
     - name: Fleet Server answers HTTPS on 8220 from another host using the test CA
       ansible.builtin.uri:
@@ -154,6 +161,7 @@
       ansible.builtin.assert:
         that:
           - (fleet_https_status.json.status | default('')) == 'HEALTHY'
+        quiet: true
 
     - name: Default Elasticsearch output in Kibana points at the test cluster
       ansible.builtin.uri:
@@ -171,6 +179,10 @@
       ansible.builtin.assert:
         that:
           - fleet_output.json.item.hosts | to_json is search(test_es_address)
+        fail_msg: >-
+          The managed Fleet output does not contain Elasticsearch address {{ test_es_address }}:
+          {{ fleet_output.json.item.hosts | default([]) }}
+        quiet: true
 
     - name: The agent policy has an enrollment token
       ansible.builtin.uri:
@@ -193,5 +205,6 @@
             | selectattr('policy_id', 'equalto', 'agent-policy')
             | selectattr('active', 'equalto', true)
             | selectattr('api_key', 'defined') | list | length > 0
-        fail_msg: "enrollment_api_keys: {{ fleet_tokens.json | default({}) }}"
+        fail_msg: "Agent policy agent-policy has no active enrollment token with an API key."
+        quiet: true
       no_log: true
